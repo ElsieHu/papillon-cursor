@@ -423,7 +423,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private var webLoaded = false
     private var speciesList: [SpeciesMeta] = []
-    private var currentSpeciesId = "morpho"
+    private var currentSpeciesId = "helena"
     private var currentScale: Double = 1.05
     private var currentFollowSpeed: Double = 1.0
     private var currentDotScale: Double = 1.0
@@ -548,8 +548,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         scanFolder(userSpeciesDir)
 
         let preferred = [
-            "morpho", "swallowtail", "luna", "sakura", "kallima",
-            "glasswing", "obsidian", "sasakia", "lacewing", "sunset", "bluebottle", "apollo",
+            "helena", "glasswing", "pireta", "kallima", "sunset",
+            "luna", "obsidian", "golden-kaiser", "lacewing", "peacock",
         ]
         let sortedIds = preferred.filter { byId[$0] != nil } + orderedIds.filter { !preferred.contains($0) }
         speciesList = sortedIds.compactMap { byId[$0] }
@@ -683,7 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let bodyDict = species["body"] as? [String: Any]
         let cBody  = parseColorHex(bodyDict?["thorax"] as? String, fallback: .labelColor)
 
-        let hasTail = ["swallowtail", "luna", "kallima", "obsidian", "sunset"].contains(species["id"] as? String ?? "")
+        let hasTail = ["golden-kaiser", "luna", "kallima", "obsidian", "sunset"].contains(species["id"] as? String ?? "")
 
         // 1. Back (far) wing silhouette — slightly tucked behind, deeper mid-base tone
         let backWing = CGMutablePath()

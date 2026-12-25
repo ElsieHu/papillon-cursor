@@ -505,6 +505,19 @@ function getWingTemplates(species) {
       }
     : null;
 
+  const hindBlush = species.dorsal.hindBlush
+    ? {
+        ...species.dorsal.hindBlush,
+        pt: annotatePoint(species.dorsal.hindBlush.x, species.dorsal.hindBlush.y, 34, -2, 42),
+      }
+    : null;
+
+  const peacockEyes = (species.dorsal.peacockEyes || []).map((e) => ({
+    ...e,
+    isFore: e.y < 2,
+    pt: annotatePoint(e.x, e.y, e.y < 2 ? 36 : 34, e.y < 2 ? -24 : -2, e.y < 2 ? 32 : 42),
+  }));
+
   const tpl = {
     forePts,
     hindPts,
@@ -518,6 +531,8 @@ function getWingTemplates(species) {
     apexTip,
     leafMidrib,
     dorsalLeafMidrib,
+    hindBlush,
+    peacockEyes,
   };
   wingCache.set(species.id, tpl);
   return tpl;
@@ -797,6 +812,41 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
     ctx.fillStyle = tpl.apexTip.color;
     ctx.fill();
     ctx.restore();
+  }
+
+  // Optional radial blush / golden patch on hindwing (Rose Phantom Pireta / Golden Kaiser)
+  if (w.isDorsal && w.isHind && tpl.hindBlush) {
+    const hb = tpl.hindBlush;
+    const [lx, ly, lz] = transformWingPoint(hb.pt, w.side, w.phase, pose.amp, pose.mid, physics, true);
+    const p = proj.project(lx, ly, lz);
+    const rad = hb.r * scale;
+    const bg = ctx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, rad);
+    bg.addColorStop(0, hb.inner || hb.color);
+    bg.addColorStop(0.55, hb.color);
+    bg.addColorStop(1, `${hb.color}00`);
+    ctx.save();
+    ctx.globalAlpha = hb.alpha ?? 0.88;
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Optional multi-ring peacock eyespots (Aglais io)
+  if (w.isDorsal && tpl.peacockEyes && tpl.peacockEyes.length > 0) {
+    for (const eye of tpl.peacockEyes) {
+      if (eye.isFore !== !w.isHind) continue;
+      const [lx, ly, lz] = transformWingPoint(eye.pt, w.side, w.phase, pose.amp, pose.mid, physics, w.isHind);
+      const p = proj.project(lx, ly, lz);
+      const radii = [1.0, 0.78, 0.56, 0.34, 0.16];
+      eye.rings.forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, Math.max(0.6, eye.r * radii[i] * scale), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
   }
 
   // Subtle botanical wing-base velvet depth near thorax hinge
