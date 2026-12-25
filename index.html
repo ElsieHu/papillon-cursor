@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Papillon Cursor — 优雅蝴蝶动态指针工坊</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="light">
+  <canvas id="live-canvas" aria-hidden="true"></canvas>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 24" width="22" height="19" fill="none">
+          <path d="M14 12C11.5 6 4.5 2 2 6.5C0 10 4.5 14 10.5 13.5C6.5 15 5 19.5 8 21C10.5 22.2 13 18.5 14 14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14 12C16.5 6 23.5 2 26 6.5C28 10 23.5 14 17.5 13.5C21.5 15 23 19.5 20 21C17.5 22.2 15 18.5 14 14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14 9V17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-name">Papillon</span>
+      <span class="brand-sub">Wing Study</span>
+    </div>
+
+    <nav class="mode-tabs" role="tablist" aria-label="View mode">
+      <button class="tab-btn active" data-view="play" role="tab" aria-selected="true">互动试玩 · Play</button>
+      <button class="tab-btn" data-view="sheet" role="tab" aria-selected="false">翅膀实验室 · Sheet</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <div class="species-picker" id="species-picker" aria-label="选择蝴蝶品种"></div>
+      <button class="icon-btn" id="theme-toggle" title="切换浅色/深色背景" aria-label="切换背景明暗">
+        <span class="theme-dot"></span>
+        <span id="theme-label">纸白</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- PLAY VIEW: Full Interactive Cursor Sandbox -->
+  <main id="view-play" class="view active">
+    <section class="play-hero">
+      <p class="eyebrow" id="species-subtitle">Morpho menelaus · 宽阔天鹅绒波浪翅缘 · 靛蓝虹彩光泽</p>
+      <h1>让鼠标化作一只<br /><em>真正会呼吸、会扇翅</em>的蝴蝶</h1>
+      <p class="lead">
+        下方 6 张体验卡分别对应真实桌面指针的每一种交互——悬停按钮、输入文字、上下滚动、从容拖拽、花枝小憩与环绕加载，直接动手试试看。
+      </p>
+      <div class="play-toggles">
+        <label class="pill-toggle">
+          <input type="checkbox" id="toggle-hide-cursor" checked />
+          <span>隐藏系统光标</span>
+        </label>
+        <label class="pill-toggle">
+          <input type="checkbox" id="toggle-hotspot" checked />
+          <span>智能精准光点</span>
+        </label>
+        <label class="pill-toggle">
+          <input type="checkbox" id="toggle-pollen" checked />
+          <span>微光鳞粉</span>
+        </label>
+        <label class="pill-toggle">
+          <input type="checkbox" id="toggle-play-rig" />
+          <span>显示力学骨架</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 6-Card Interactive Cursor Action Sandbox -->
+    <section class="sandbox-grid" aria-label="真实指针动作测试区">
+      <!-- 1. Pointer Hover + Click + Precision Targets -->
+      <article class="sandbox-card">
+        <div class="card-tag">悬停 / 精准点击 → 零延迟星光锚点 + 蝴蝶伴飞</div>
+        <div class="card-body">
+          <p class="card-hint">星光中心即真实点击点（0 延迟不晃动）；试着依次点亮下面 4 颗小圆点测准度：</p>
+          <div class="precision-row" id="precision-row" aria-label="精准点击测试点">
+            <button class="micro-dot" data-cursor="pointer" title="精准点击测试 1"></button>
+            <button class="micro-dot" data-cursor="pointer" title="精准点击测试 2"></button>
+            <button class="micro-dot" data-cursor="pointer" title="精准点击测试 3"></button>
+            <button class="micro-dot" data-cursor="pointer" title="精准点击测试 4"></button>
+            <span class="precision-status" id="precision-status">0 / 4</span>
+          </div>
+          <div class="action-row">
+            <button class="demo-btn" id="btn-test-click" data-cursor="pointer">轻点试飞 ✦</button>
+            <button class="demo-btn secondary" id="btn-test-twirl" data-cursor="pointer">旋舞一圈</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. Text / I-Beam Input -->
+      <article class="sandbox-card">
+        <div class="card-tag">输入状态 · Text → 侧翼静栖伴读</div>
+        <div class="card-body">
+          <p class="card-hint">移入输入框时蝴蝶自动侧身合翅不遮挡文字；试着打几个字，翅尖会随敲击轻颤。</p>
+          <textarea class="poetry-input" id="poetry-input" data-cursor="text" rows="2" placeholder="在这里随便输入几个字试试看……">春风拂过纸页，蝴蝶静栖在光标一侧。</textarea>
+        </div>
+      </article>
+
+      <!-- 3. Scroll Up / Down -->
+      <article class="sandbox-card">
+        <div class="card-tag">上下滚动 · Scroll → 乘风滑降 / 轻盈攀升</div>
+        <div class="card-body">
+          <div class="scroll-box" id="scroll-box">
+            <p><strong>在这里上下滑动滚轮或双指触控板：</strong></p>
+            <p>↓ <strong>向下滚动</strong>时，蝴蝶微微收翅前倾，顺着视觉流优雅俯冲滑降。</p>
+            <p>↑ <strong>向上滚动</strong>时，蝴蝶仰起机身舒展下拍，伴随轻盈的上升浮力。</p>
+            <p>月光闪蝶拥有宽阔的天鹅绒波浪翅缘，在光线掠过时闪耀靛蓝虹彩。</p>
+            <p>琥珀凤蝶拖着修长的燕尾飘带，后翅内角点缀着宝石般的红蓝眼斑。</p>
+            <p>月神丝尾如轻纱般半透，双条细长尾带随每一次扇翅优雅摇曳。</p>
+            <p>绯樱琉璃翅似水彩晕染的薄琉璃，在纸白与墨夜背景上都同样清透。</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. Stately Drag -->
+      <article class="sandbox-card draggable-card" id="drag-petal" data-cursor="pointer">
+        <div class="card-tag">拖拽 · Drag → 从容深幅牵引 (3.4 Hz)</div>
+        <div class="card-body drag-body">
+          <div class="petal-icon" aria-hidden="true">✦</div>
+          <div>
+            <strong>按住拖动这张丝羽卡片</strong>
+            <p class="card-hint">不再急促扑棱，而是沉稳舒展的深幅扇翅，优雅地牵引移动。</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. Botanical Perch (Rest) -->
+      <article class="sandbox-card perch-card" id="botanical-perch" data-cursor="perch">
+        <div class="card-tag">静止 / 花枝 → 合翅小憩与呼吸</div>
+        <div class="card-body">
+          <svg class="botanical-svg" viewBox="0 0 220 92" fill="none">
+            <path d="M16 80 C 62 72, 112 56, 166 26" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.55"/>
+            <path d="M98 60 C 114 46, 136 42, 150 48 C 134 58, 114 63, 98 60 Z" fill="currentColor" opacity="0.12" stroke="currentColor" stroke-width="1"/>
+            <path d="M62 71 C 56 54, 66 42, 82 38 C 82 52, 74 64, 62 71 Z" fill="currentColor" opacity="0.1" stroke="currentColor" stroke-width="1"/>
+            <circle cx="168" cy="24" r="6" fill="var(--accent)" opacity="0.26"/>
+            <circle cx="168" cy="24" r="2.6" fill="var(--accent)" opacity="0.9"/>
+            <circle cx="182" cy="16" r="3.6" fill="var(--accent)" opacity="0.22"/>
+          </svg>
+          <p class="card-hint">将指针轻停在花蕾上 1 秒，蝴蝶会合拢双翅显露翅背眼斑并缓慢呼吸。</p>
+        </div>
+      </article>
+
+      <!-- 6. Loading Orbit -->
+      <article class="sandbox-card">
+        <div class="card-tag">等待态 · Loading → 环绕优雅盘旋</div>
+        <div class="card-body">
+          <p class="card-hint">点击下方按钮模拟 3 秒系统加载，观察蝴蝶围绕中心点柔美侧倾盘旋。</p>
+          <div class="action-row">
+            <button class="demo-btn" id="btn-test-loading" data-cursor="pointer">模拟加载 3 秒</button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Live Status & Direct Demo Triggers -->
+    <footer class="play-dock">
+      <div class="live-telemetry">
+        <span class="telemetry-dot"></span>
+        <span class="telemetry-trigger" id="live-trigger-text">默认静止</span>
+        <span class="telemetry-arrow">→</span>
+        <strong id="live-state-text">原地悬停 · Hover</strong>
+        <span class="telemetry-sep">·</span>
+        <span id="live-flap-hz">2.2 Hz</span>
+      </div>
+      <div class="demo-triggers" id="demo-triggers">
+        <button data-trigger="hover">悬停</button>
+        <button data-trigger="cruise">漫飞</button>
+        <button data-trigger="glide">滑翔</button>
+        <button data-trigger="pointer">欲落</button>
+        <button data-trigger="text">静栖</button>
+        <button data-trigger="scrollDown">滑降</button>
+        <button data-trigger="scrollUp">攀升</button>
+        <button data-trigger="drag">牵引</button>
+        <button data-trigger="rest">小憩</button>
+        <button data-trigger="twirl">旋舞</button>
+        <button data-trigger="loading">加载</button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- SHEET / WING LAB VIEW -->
+  <main id="view-sheet" class="view">
+    <section class="lab-layout">
+      <div class="lab-stage-card">
+        <div class="stage-header">
+          <div>
+            <div class="stage-title-row">
+              <h2 id="lab-clip-title">Cruise · 漫飞</h2>
+              <span class="trigger-pill" id="lab-clip-trigger">触发：移动鼠标</span>
+            </div>
+            <p id="lab-clip-desc">优雅舒展的深幅扇翅，下拍有力、上扬轻收，入弯自然侧倾。</p>
+          </div>
+          <div class="stage-badges">
+            <span class="badge" id="lab-phase-readout">φ 0.00</span>
+            <label class="mini-toggle">
+              <input type="checkbox" id="lab-show-rig" />
+              <span>显示翼骨与相位</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="stage-canvas-wrap">
+          <canvas id="lab-canvas"></canvas>
+        </div>
+
+        <div class="transport-bar">
+          <div class="transport-btns">
+            <button id="btn-prev-frame" title="上一帧">‹</button>
+            <button id="btn-play-pause" title="播放/暂停">暂停</button>
+            <button id="btn-next-frame" title="下一帧">›</button>
+          </div>
+          <input type="range" id="frame-scrubber" min="0" max="1000" value="0" aria-label="帧进度" />
+          <span class="frame-counter" id="frame-counter">1 / 32</span>
+          <div class="speed-group" id="speed-group">
+            <button data-speed="0.1">0.1×</button>
+            <button data-speed="0.25">0.25×</button>
+            <button data-speed="0.5">0.5×</button>
+            <button data-speed="1" class="active">1×</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="lab-controls">
+        <div class="control-block">
+          <h3>全部指针动作 · 13 Clips</h3>
+          <div class="clip-grid" id="clip-grid"></div>
+        </div>
+
+        <div class="control-block two-col">
+          <div>
+            <h3>朝向 · 8-Way</h3>
+            <div class="dir-pad" id="dir-pad"></div>
+          </div>
+          <div>
+            <h3>观察俯角 · Tilt</h3>
+            <div class="slider-row">
+              <label for="slider-tilt"><span>俯视 ↔ 侧斜</span><output id="out-tilt">28°</output></label>
+              <input type="range" id="slider-tilt" min="0" max="72" value="28" />
+            </div>
+            <div class="slider-row">
+              <label for="slider-scale"><span>展示缩放</span><output id="out-scale">2.2×</output></label>
+              <input type="range" id="slider-scale" min="10" max="36" value="22" />
+            </div>
+          </div>
+        </div>
+
+        <div class="control-block">
+          <div class="block-head">
+            <h3>扇翅动力学微调 · Wing Physics</h3>
+            <button class="text-btn" id="btn-reset-physics">重置默认</button>
+          </div>
+          <div class="slider-row">
+            <label for="slider-asymmetry"><span>下拍发力非对称度</span><output id="out-asymmetry">0.36</output></label>
+            <input type="range" id="slider-asymmetry" min="0" max="60" value="36" />
+          </div>
+          <div class="slider-row">
+            <label for="slider-hind-lag"><span>前/后翅相位差</span><output id="out-hind-lag">0.30 rad</output></label>
+            <input type="range" id="slider-hind-lag" min="0" max="65" value="30" />
+          </div>
+          <div class="slider-row">
+            <label for="slider-flex"><span>翼尖弹性弯曲滞后</span><output id="out-flex">0.42</output></label>
+            <input type="range" id="slider-flex" min="0" max="75" value="42" />
+          </div>
+          <div class="slider-row">
+            <label for="slider-bob"><span>气动升沉幅度</span><output id="out-bob">1.00×</output></label>
+            <input type="range" id="slider-bob" min="0" max="180" value="100" />
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="strips-section">
+      <div class="strips-header">
+        <h2>完整动作对照与分解表 · Motion Sheet</h2>
+        <p>每一行都标注了对应的真实鼠标触发行为，点击任意一行即可载入上方实验室慢放观察。</p>
+      </div>
+      <div class="strips-list" id="strips-list"></div>
+    </section>
+  </main>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
