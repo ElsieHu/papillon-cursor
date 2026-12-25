@@ -1,0 +1,42 @@
+name: Build Papillon (Windows & macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - working-directory: desktop/windows
+        run: npm install
+      - working-directory: desktop/windows
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Papillon-Windows
+          path: desktop/windows/dist/*.exe
+
+  build-macos:
+    name: Build macOS (.app)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          chmod +x desktop/macos/build-mac.sh
+          ./desktop/macos/build-mac.sh
+          cd dist && zip -r Papillon-macOS.zip Papillon.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Papillon-macOS
+          path: dist/Papillon-macOS.zip
