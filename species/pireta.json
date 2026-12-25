@@ -2,9 +2,9 @@
   "id": "pireta",
   "name": "玫瑰粉透翅蝶",
   "latin": "Cithaerias pireta",
-  "desc": "真实雨林幽灵蝶 · 水晶轻纱前翅与后翅玫瑰粉霞眼斑",
-  "swatch": "#e3729e",
-  "accent": "#c95382",
+  "desc": "雨林幽灵蝶 · 轻纱透翅与水彩晕染玫瑰粉霞",
+  "swatch": "#eb7ba8",
+  "accent": "#d45d8e",
   "wingScale": 1.05,
   "foreSegments": [
     [[1.2, -3.2], [11.8, -13.8], [26.0, -18.5], [34.8, -12.5]],
@@ -30,41 +30,41 @@
     [[1.8, 4.2], [8.8, 13.0], [11.5, 20.2]]
   ],
   "dorsal": {
-    "base": "#f2dce6",
-    "mid": "#faf2f6",
+    "base": "#fae8f0",
+    "mid": "#fdf4f8",
     "inner": "#ffffff",
-    "borderBand": "#b56988",
-    "borderWidth": 1.3,
-    "edge": "#8a4a64",
-    "vein": "rgba(155, 96, 122, 0.36)",
-    "shimmer": "rgba(255, 230, 244, 0.85)",
+    "borderBand": "#d99ab4",
+    "borderWidth": 0.9,
+    "edge": "#b87894",
+    "vein": "rgba(180, 120, 146, 0.28)",
+    "shimmer": "rgba(255, 232, 245, 0.9)",
     "pearls": [],
     "hindBlush": {
-      "x": 14.2,
-      "y": 14.5,
-      "r": 12.5,
-      "inner": "#f2639c",
-      "color": "#e3729e",
-      "alpha": 0.9
+      "x": 14.0,
+      "y": 14.8,
+      "r": 14.5,
+      "inner": "#f772ab",
+      "color": "#eb8ab5",
+      "alpha": 0.78
     },
-    "hindOcellus": { "x": 17.5, "y": 11.2, "r": 2.4, "outer": "#2e1824", "inner": "#fcecf2" },
-    "translucency": 0.24
+    "hindOcellus": { "x": 17.5, "y": 11.4, "r": 2.0, "outer": "#4a2335", "inner": "#fff2f7" },
+    "translucency": 0.20
   },
   "ventral": {
-    "base": "#edd8e2",
-    "mid": "#f7edf2",
+    "base": "#f5e4ec",
+    "mid": "#fbf2f6",
     "inner": "#ffffff",
-    "borderBand": "#a86c84",
-    "edge": "#825064",
-    "vein": "rgba(148, 96, 118, 0.34)",
+    "borderBand": "#cc96ac",
+    "edge": "#ab768c",
+    "vein": "rgba(170, 118, 140, 0.26)",
     "eyespots": [
-      { "x": 17.5, "y": 11.2, "r": 2.4, "rings": ["#2e1824", "#e8b85c", "#1c0f16", "#ffffff"] }
+      { "x": 17.5, "y": 11.4, "r": 2.0, "rings": ["#4a2335", "#f0c678", "#2e1520", "#ffffff"] }
     ]
   },
   "body": {
-    "thorax": "#4f323f",
-    "abdomen": "#6e4b5b",
-    "highlight": "rgba(255, 224, 240, 0.55)"
+    "thorax": "#614150",
+    "abdomen": "#7d596a",
+    "highlight": "rgba(255, 230, 242, 0.6)"
   },
-  "pollen": ["#ff9ec6", "#ffd6e8", "#f0689f", "#ffffff"]
+  "pollen": ["#ffabd0", "#ffe0ee", "#f57eb2", "#ffffff"]
 }
