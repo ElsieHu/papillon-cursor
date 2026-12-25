@@ -1,0 +1,47 @@
+{
+  "name": "papillon-cursor-desktop",
+  "version": "1.0.0",
+  "description": "Papillon — 优雅蝴蝶动态伴飞指针桌面端 (Windows / macOS)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable",
+    "dist:mac": "electron-builder --mac dmg"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.papillon.cursor",
+    "productName": "Papillon",
+    "files": [
+      "main.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../../overlay.html",
+        "to": "web/overlay.html"
+      },
+      {
+        "from": "../../src",
+        "to": "web/src"
+      },
+      {
+        "from": "../../species",
+        "to": "web/species"
+      },
+      {
+        "from": "../../papillon-icon/papillon-icon.png",
+        "to": "web/tray-icon.png"
+      }
+    ],
+    "win": {
+      "icon": "../../papillon-icon/papillon-icon.png",
+      "target": "portable",
+      "artifactName": "Papillon-Windows.exe"
+    }
+  }
+}

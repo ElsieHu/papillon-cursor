@@ -1,0 +1,64 @@
+<p align="center">
+  <img src="./papillon-icon/papillon-icon.png" width="96" height="96" alt="Papillon Icon" style="border-radius: 22px;" />
+</p>
+
+<h1 align="center">Papillon Cursor</h1>
+
+<p align="center">
+  让你的鼠标化作一只真正会扇翅、滑翔、合翅小憩的优雅蝴蝶（支持 macOS & Windows）
+</p>
+
+<p align="center">
+  <a href="https://elsiehu.github.io/papillon-cursor/"><strong>✨ 在线试玩预览</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/ElsieHu/papillon-cursor/releases"><strong>⬇️ 下载桌面版（Mac / Windows）</strong></a>
+</p>
+
+<p align="center">
+  <img src="./docs/preview.gif" alt="Papillon 四种蝴蝶实时扇翅预览" width="720" />
+</p>
+
+---
+
+## 这是什么？
+
+**Papillon** 是一款轻量的桌面蝴蝶动态指针。蝴蝶采用实时 2.5D/3D 程序化扇翅物理渲染，会根据你的鼠标动作自然变化：
+
+- **移动** → 优雅漫飞、入弯侧倾，松手减速自动**顺风滑翔**
+- **点击** → 轻盈俯冲并洒出细碎微光鳞粉；**右键 / 双击** → 空中旋舞
+- **上下滚动** → 向下**乘风滑降** / 向上**轻盈攀升**
+- **拖拽** → 沉稳舒展的从容牵引扇翅
+- **静止 3 秒** → 缓缓落定**合翅小憩**，偶尔如呼吸般轻轻微张
+
+内置 **4 种不同翅型**的蝴蝶：
+- **月光闪蝶**：宽阔波浪翅缘 · 靛蓝虹彩
+- **琥珀凤蝶**：修长镰刀前翅 · 经典燕尾飘带
+- **月神丝尾**：玉色半透轻纱 · 飘逸双长尾
+- **绯樱琉璃**：清透杏仁花瓣 · 绯樱水彩晕染
+
+---
+
+## 下载与使用
+
+前往右侧 **[Releases 页面](https://github.com/ElsieHu/papillon-cursor/releases)** 下载最新版本：
+
+### macOS
+1. 下载并解压 **`Papillon-macOS.zip`**，得到 `Papillon.app`（可直接拖进「应用程序」文件夹）。
+2. 双击打开（首次打开如遇安全提示，**右键 → 打开**即可）。
+3. 顶部状态栏会出现一只同步当前蝶种的侧面小蝴蝶，点击可切换品种、大小、开关柔光指针与微光鳞粉。
+4. 退出或暂停时会自动恢复系统原生箭头。
+
+### Windows
+1. 下载 **`Papillon-Windows.exe`**（免安装单文件便携版）。
+2. 直接双击运行即可在桌面上看到蝴蝶伴飞；右键右下角任务栏托盘图标可切换蝴蝶品种、大小与退出。
+
+---
+
+## 添加你自己的蝴蝶样式
+
+所有蝴蝶品种均以独立 JSON 文件存放在 [`species/`](./species) 目录中，支持自由扩展：
+
+1. 在菜单栏点击 **「设置 → 自定义蝴蝶文件夹…」**。
+2. 复制一份 [`species/morpho.json`](./species/morpho.json) 放进去，按需修改翅型、配色与鳞粉颜色，再点 **「重新扫描品种」** 即可生效。
+
+详细字段说明见 [`species/README.md`](./species/README.md)。

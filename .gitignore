@@ -1,0 +1,6 @@
+.DS_Store
+dist/
+node_modules/
+desktop/windows/node_modules/
+desktop/windows/dist/
+papillon-icon/tmp/
