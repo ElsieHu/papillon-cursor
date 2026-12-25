@@ -486,6 +486,22 @@ function getWingTemplates(species) {
       }
     : null;
 
+  const dorsalLeafMidrib = species.dorsal.leafMidrib
+    ? {
+        fore: species.dorsal.leafMidrib.fore.map(([x, y]) => annotatePoint(x, y, 36, -24, 32)),
+        hind: species.dorsal.leafMidrib.hind.map(([x, y]) => annotatePoint(x, y, 34, -2, 42)),
+        lateralFore: species.dorsal.leafMidrib.lateralFore.map((l) =>
+          l.map(([x, y]) => annotatePoint(x, y, 36, -24, 32))
+        ),
+        lateralHind: species.dorsal.leafMidrib.lateralHind.map((l) =>
+          l.map(([x, y]) => annotatePoint(x, y, 34, -2, 42))
+        ),
+        speckles: (species.dorsal.leafMidrib.speckles || []).map(([x, y]) =>
+          annotatePoint(x, y, y < 2 ? 36 : 34, y < 2 ? -24 : -2, y < 2 ? 32 : 42)
+        ),
+      }
+    : null;
+
   const tpl = {
     forePts,
     hindPts,
@@ -498,6 +514,7 @@ function getWingTemplates(species) {
     dorsalBand,
     apexTip,
     leafMidrib,
+    dorsalLeafMidrib,
   };
   wingCache.set(species.id, tpl);
   return tpl;
@@ -713,7 +730,8 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
   grad.addColorStop(0.52, palette.mid);
   grad.addColorStop(1, palette.base);
 
-  ctx.globalAlpha = w.isDorsal ? species.dorsal.translucency : 0.96;
+  const ventralAlpha = species.dorsal.translucency < 0.35 ? species.dorsal.translucency + 0.08 : 0.96;
+  ctx.globalAlpha = w.isDorsal ? species.dorsal.translucency : ventralAlpha;
   ctx.fillStyle = grad;
   ctx.fill();
 
@@ -757,10 +775,11 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
     ctx.restore();
   }
 
-  // Optional realistic autumn-leaf midrib & lateral veins on ventral underside (Kallima inachus!)
-  if (!w.isDorsal && tpl.leafMidrib) {
-    const midLine = w.isHind ? tpl.leafMidrib.hind : tpl.leafMidrib.fore;
-    const laterals = w.isHind ? tpl.leafMidrib.lateralHind : tpl.leafMidrib.lateralFore;
+  // Optional realistic autumn-leaf midrib & lateral veins (ventral or dorsal for autumn-leaf Kallima!)
+  const activeMidrib = w.isDorsal ? tpl.dorsalLeafMidrib : tpl.leafMidrib;
+  if (activeMidrib) {
+    const midLine = w.isHind ? activeMidrib.hind : activeMidrib.fore;
+    const laterals = w.isHind ? activeMidrib.lateralHind : activeMidrib.lateralFore;
 
     ctx.save();
     // Prominent dark leaf midrib
@@ -792,7 +811,7 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
 
     // Subtle dark dried-leaf speckles
     ctx.fillStyle = 'rgba(45, 26, 12, 0.38)';
-    for (const sp of tpl.leafMidrib.speckles) {
+    for (const sp of activeMidrib.speckles) {
       if ((sp.y < 2) !== !w.isHind) continue;
       const [lx, ly, lz] = transformWingPoint(sp, w.side, w.phase, pose.amp, pose.mid, physics, w.isHind);
       const p = proj.project(lx, ly, lz);

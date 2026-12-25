@@ -547,7 +547,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         scanFolder(bundledWebRoot.appendingPathComponent("species"))
         scanFolder(userSpeciesDir)
 
-        let preferred = ["morpho", "swallowtail", "luna", "sakura", "kallima"]
+        let preferred = [
+            "morpho", "swallowtail", "luna", "sakura",
+            "kallima", "kallima-leaf", "glasswing", "paperkite", "obsidian", "monarch",
+        ]
         let sortedIds = preferred.filter { byId[$0] != nil } + orderedIds.filter { !preferred.contains($0) }
         speciesList = sortedIds.compactMap { byId[$0] }
         if !speciesList.contains(where: { $0.id == currentSpeciesId }), let first = speciesList.first {
@@ -680,7 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let bodyDict = species["body"] as? [String: Any]
         let cBody  = parseColorHex(bodyDict?["thorax"] as? String, fallback: .labelColor)
 
-        let hasTail = ["swallowtail", "luna", "kallima"].contains(species["id"] as? String ?? "")
+        let hasTail = ["swallowtail", "luna", "kallima", "kallima-leaf", "obsidian"].contains(species["id"] as? String ?? "")
 
         // 1. Back (far) wing silhouette — slightly tucked behind, deeper mid-base tone
         let backWing = CGMutablePath()
@@ -763,14 +766,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func rebuildMenu() {
         let menu = NSMenu()
-        let currentName = speciesList.first(where: { $0.id == currentSpeciesId })?.name ?? "月光闪蝶"
 
-        let statusHeader = NSMenuItem(title: "当前：\(currentName)", action: nil, keyEquivalent: "")
-        statusHeader.isEnabled = false
-        menu.addItem(statusHeader)
-        menu.addItem(.separator())
-
-        let prefsItem = NSMenuItem(title: "偏好设置与蝴蝶预览…", action: #selector(openSettingsWindow), keyEquivalent: ",")
+        let prefsItem = NSMenuItem(title: "偏好设置…", action: #selector(openSettingsWindow), keyEquivalent: ",")
         prefsItem.target = self
         menu.addItem(prefsItem)
 
@@ -796,7 +793,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
 
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 416, height: 660),
+            contentRect: NSRect(x: 0, y: 0, width: 438, height: 730),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

@@ -80,7 +80,10 @@ function loadAllSpecies() {
   scan(path.join(getWebRoot(), 'species'));
   scan(getUserSpeciesDir());
 
-  const preferred = ['morpho', 'swallowtail', 'luna', 'sakura', 'kallima'];
+  const preferred = [
+    'morpho', 'swallowtail', 'luna', 'sakura',
+    'kallima', 'kallima-leaf', 'glasswing', 'paperkite', 'obsidian', 'monarch',
+  ];
   const all = [];
   for (const id of preferred) {
     if (byId.has(id)) all.push(byId.get(id));
@@ -135,8 +138,8 @@ function openSettingsWindow() {
   }
 
   settingsWin = new BrowserWindow({
-    width: 420,
-    height: 640,
+    width: 440,
+    height: 720,
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -210,11 +213,8 @@ function createOverlayWindow() {
 
 function rebuildTrayMenu() {
   if (!tray) return;
-  const active = speciesList.find((s) => s.id === currentSpeciesId);
   const menu = Menu.buildFromTemplate([
-    { label: `当前：${active ? active.name : '月光闪蝶'}`, enabled: false },
-    { type: 'separator' },
-    { label: '偏好设置与蝴蝶预览…', click: () => openSettingsWindow() },
+    { label: '偏好设置…', click: () => openSettingsWindow() },
     {
       label: isPaused ? '恢复' : '暂停',
       click: () => {
