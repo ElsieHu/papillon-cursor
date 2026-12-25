@@ -1,14 +1,17 @@
-const { app, BrowserWindow, Tray, Menu, screen, shell, nativeImage, protocol } = require('electron');
+const { app, BrowserWindow, Tray, Menu, screen, shell, nativeImage, protocol, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
 let overlayWin = null;
+let settingsWin = null;
 let tray = null;
 let mouseTimer = null;
 
 let speciesList = [];
 let currentSpeciesId = 'morpho';
 let currentScale = 1.05;
+let currentFollowSpeed = 1.0;
+let currentDotScale = 1.0;
 let pollenEnabled = true;
 let isPaused = false;
 
@@ -23,6 +26,40 @@ function getUserSpeciesDir() {
   const dir = path.join(app.getPath('userData'), 'species');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+function getPrefsPath() {
+  return path.join(app.getPath('userData'), 'prefs.json');
+}
+
+function loadPrefs() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(getPrefsPath(), 'utf8'));
+    if (raw.species) currentSpeciesId = raw.species;
+    if (typeof raw.scale === 'number') currentScale = raw.scale;
+    if (typeof raw.followSpeed === 'number') currentFollowSpeed = raw.followSpeed;
+    if (typeof raw.dotScale === 'number') currentDotScale = raw.dotScale;
+    if (typeof raw.pollen === 'boolean') pollenEnabled = raw.pollen;
+  } catch {
+    // Use defaults
+  }
+}
+
+function savePrefs() {
+  try {
+    fs.writeFileSync(
+      getPrefsPath(),
+      JSON.stringify({
+        species: currentSpeciesId,
+        scale: currentScale,
+        followSpeed: currentFollowSpeed,
+        dotScale: currentDotScale,
+        pollen: pollenEnabled,
+      }, null, 2)
+    );
+  } catch {
+    // Ignore write failures
+  }
 }
 
 function loadAllSpecies() {
@@ -43,7 +80,7 @@ function loadAllSpecies() {
   scan(path.join(getWebRoot(), 'species'));
   scan(getUserSpeciesDir());
 
-  const preferred = ['morpho', 'swallowtail', 'luna', 'sakura'];
+  const preferred = ['morpho', 'swallowtail', 'luna', 'sakura', 'kallima'];
   const all = [];
   for (const id of preferred) {
     if (byId.has(id)) all.push(byId.get(id));
@@ -67,6 +104,63 @@ function pushSpeciesToWeb() {
   if (!speciesList.length) return;
   evalJS(`window.PapillonBridge?.loadCustomSpecies(${JSON.stringify(speciesList)});`);
   evalJS(`window.PapillonBridge?.setSpecies(${JSON.stringify(currentSpeciesId)});`);
+}
+
+function pushStateToSettingsWindow() {
+  if (!settingsWin || settingsWin.isDestroyed()) return;
+  const active = speciesList.find((s) => s.id === currentSpeciesId);
+  const payload = {
+    platform: 'windows',
+    accent: active ? active.accent : '#3464b8',
+    species: speciesList.map((s) => ({
+      id: s.id,
+      name: s.name,
+      accent: s.accent,
+      swatch: s.swatch || s.accent,
+    })),
+    currentSpeciesId,
+    scale: currentScale,
+    followSpeed: currentFollowSpeed,
+    dotScale: currentDotScale,
+    softCapeEnabled: false,
+    pollenEnabled,
+    isPaused,
+  };
+  settingsWin.webContents
+    .executeJavaScript(`window.SettingsBridge?.setState(${JSON.stringify(payload)});`)
+    .catch(() => {});
+}
+
+function openSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.show();
+    settingsWin.focus();
+    pushStateToSettingsWindow();
+    return;
+  }
+
+  settingsWin = new BrowserWindow({
+    width: 400,
+    height: 540,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    title: 'Papillon 偏好设置',
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.js'),
+    },
+  });
+
+  settingsWin.loadURL('papillon://app/settings.html');
+  settingsWin.webContents.on('did-finish-load', () => {
+    pushStateToSettingsWindow();
+  });
+  settingsWin.on('closed', () => {
+    settingsWin = null;
+  });
 }
 
 function createOverlayWindow() {
@@ -99,10 +193,11 @@ function createOverlayWindow() {
   overlayWin.webContents.on('did-finish-load', () => {
     pushSpeciesToWeb();
     evalJS(`window.PapillonBridge?.setScale(${currentScale});`);
+    evalJS(`window.PapillonBridge?.setFollowSpeed(${currentFollowSpeed});`);
+    evalJS(`window.PapillonBridge?.setDotScale(${currentDotScale});`);
     evalJS(`window.PapillonBridge?.setPollen(${pollenEnabled});`);
   });
 
-  // 60Hz global mouse tracking across displays
   mouseTimer = setInterval(() => {
     if (isPaused || !overlayWin || overlayWin.isDestroyed()) return;
     const pt = screen.getCursorScreenPoint();
@@ -121,8 +216,6 @@ function createOverlayWindow() {
 function rebuildTrayMenu() {
   if (!tray) return;
   const menu = Menu.buildFromTemplate([
-    { label: 'Papillon · 优雅蝴蝶伴飞', enabled: false },
-    { type: 'separator' },
     ...speciesList.map((sp) => ({
       label: sp.name,
       type: 'radio',
@@ -130,57 +223,20 @@ function rebuildTrayMenu() {
       click: () => {
         currentSpeciesId = sp.id;
         evalJS(`window.PapillonBridge?.setSpecies(${JSON.stringify(sp.id)});`);
+        savePrefs();
         rebuildTrayMenu();
+        pushStateToSettingsWindow();
       },
     })),
     { type: 'separator' },
+    { label: '偏好设置…', click: () => openSettingsWindow() },
     {
-      label: '蝴蝶大小',
-      submenu: [
-        { label: '小巧 (0.8×)', value: 0.8 },
-        { label: '标准 (1.05×)', value: 1.05 },
-        { label: '舒展 (1.3×)', value: 1.3 },
-        { label: '大蝶 (1.6×)', value: 1.6 },
-      ].map((opt) => ({
-        label: opt.label,
-        type: 'radio',
-        checked: Math.abs(currentScale - opt.value) < 0.05,
-        click: () => {
-          currentScale = opt.value;
-          evalJS(`window.PapillonBridge?.setScale(${opt.value});`);
-          rebuildTrayMenu();
-        },
-      })),
-    },
-    {
-      label: '微光鳞粉',
-      type: 'checkbox',
-      checked: pollenEnabled,
-      click: () => {
-        pollenEnabled = !pollenEnabled;
-        evalJS(`window.PapillonBridge?.setPollen(${pollenEnabled});`);
-        rebuildTrayMenu();
-      },
-    },
-    {
-      label: isPaused ? '恢复显示蝴蝶' : '暂停显示蝴蝶',
+      label: isPaused ? '恢复' : '暂停',
       click: () => {
         isPaused = !isPaused;
         evalJS(`window.PapillonBridge?.setPaused(${isPaused});`);
         rebuildTrayMenu();
-      },
-    },
-    { type: 'separator' },
-    {
-      label: '打开自定义蝴蝶文件夹…',
-      click: () => shell.openPath(getUserSpeciesDir()),
-    },
-    {
-      label: '重新扫描蝴蝶品种',
-      click: () => {
-        loadAllSpecies();
-        pushSpeciesToWeb();
-        rebuildTrayMenu();
+        pushStateToSettingsWindow();
       },
     },
     { type: 'separator' },
@@ -189,8 +245,71 @@ function rebuildTrayMenu() {
   tray.setContextMenu(menu);
 }
 
+ipcMain.on('papillon-settings', (_event, payload) => {
+  if (!payload || !payload.action) return;
+  const { action, value } = payload;
+
+  switch (action) {
+    case 'setSpecies':
+      currentSpeciesId = String(value);
+      evalJS(`window.PapillonBridge?.setSpecies(${JSON.stringify(currentSpeciesId)});`);
+      savePrefs();
+      rebuildTrayMenu();
+      pushStateToSettingsWindow();
+      break;
+    case 'setScale':
+      currentScale = Number(value) || 1.05;
+      evalJS(`window.PapillonBridge?.setScale(${currentScale});`);
+      savePrefs();
+      break;
+    case 'setFollowSpeed':
+      currentFollowSpeed = Number(value) || 1.0;
+      evalJS(`window.PapillonBridge?.setFollowSpeed(${currentFollowSpeed});`);
+      savePrefs();
+      break;
+    case 'setDotScale':
+      currentDotScale = Number(value) || 1.0;
+      evalJS(`window.PapillonBridge?.setDotScale(${currentDotScale});`);
+      savePrefs();
+      break;
+    case 'setPollen':
+      pollenEnabled = Boolean(value);
+      evalJS(`window.PapillonBridge?.setPollen(${pollenEnabled});`);
+      savePrefs();
+      break;
+    case 'setPaused':
+      isPaused = Boolean(value);
+      evalJS(`window.PapillonBridge?.setPaused(${isPaused});`);
+      rebuildTrayMenu();
+      break;
+    case 'openFolder':
+      shell.openPath(getUserSpeciesDir());
+      break;
+    case 'reloadSpecies':
+      loadAllSpecies();
+      pushSpeciesToWeb();
+      rebuildTrayMenu();
+      pushStateToSettingsWindow();
+      break;
+    case 'resetDefaults':
+      currentScale = 1.05;
+      currentFollowSpeed = 1.0;
+      currentDotScale = 1.0;
+      pollenEnabled = true;
+      isPaused = false;
+      evalJS(`window.PapillonBridge?.setScale(${currentScale});`);
+      evalJS(`window.PapillonBridge?.setFollowSpeed(${currentFollowSpeed});`);
+      evalJS(`window.PapillonBridge?.setDotScale(${currentDotScale});`);
+      evalJS(`window.PapillonBridge?.setPollen(true);`);
+      evalJS(`window.PapillonBridge?.setPaused(false);`);
+      savePrefs();
+      rebuildTrayMenu();
+      pushStateToSettingsWindow();
+      break;
+  }
+});
+
 app.whenReady().then(() => {
-  // Custom protocol so ES Modules load seamlessly without local ports
   protocol.handle('papillon', (request) => {
     const url = new URL(request.url);
     const rel = url.pathname.replace(/^\/+/, '') || 'overlay.html';
@@ -205,10 +324,10 @@ app.whenReady().then(() => {
     return new Response(data, { headers: { 'content-type': mime } });
   });
 
+  loadPrefs();
   loadAllSpecies();
   createOverlayWindow();
 
-  // Crisp butterfly tray icon for Windows taskbar
   const iconPath = app.isPackaged
     ? path.join(getWebRoot(), 'tray-icon.png')
     : path.resolve(__dirname, '../../papillon-icon/papillon-icon.png');
@@ -217,6 +336,7 @@ app.whenReady().then(() => {
     : nativeImage.createEmpty();
   tray = new Tray(icon);
   tray.setToolTip('Papillon 优雅蝴蝶指针');
+  tray.on('double-click', () => openSettingsWindow());
   rebuildTrayMenu();
 });
 

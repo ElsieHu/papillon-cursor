@@ -107,68 +107,73 @@ final class SystemCapeManager {
         )
     }
 
-    private func makeRetinaPair(pixelFn: (Double, Double, Double) -> (Double, Double, Double, Double)) -> [CGImage] {
+    private func makeRetinaPair(pts: Int, pixelFn: (Double, Double, Double) -> (Double, Double, Double, Double)) -> [CGImage] {
         var imgs: [CGImage] = []
-        if let i1 = makeCGImage(size: 24, pixelFn: pixelFn) { imgs.append(i1) }
-        if let i2 = makeCGImage(size: 48, pixelFn: pixelFn) { imgs.append(i2) }
+        if let i1 = makeCGImage(size: pts, pixelFn: pixelFn) { imgs.append(i1) }
+        if let i2 = makeCGImage(size: pts * 2, pixelFn: pixelFn) { imgs.append(i2) }
         return imgs
     }
 
-    /// Dynamically renders & registers species-matched soft mist cursors into macOS WindowServer.
+    /// Dynamically renders & registers species-matched soft mist cursors into macOS WindowServer,
+    /// scaling smoothly with `dotScale` (0.7..2.2) for effortless visibility.
     @discardableResult
-    func applySoftCursors(hexColor: String) -> Bool {
+    func applySoftCursors(hexColor: String, dotScale: Double = 1.0) -> Bool {
         guard let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self),
               let registerFn = loadSymbol("CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFn.self) else {
             return false
         }
 
+        let ds = max(0.7, min(2.2, dotScale))
+        let pts = max(24, Int(ceil(24.0 * ds)))
+        let ptsD = Double(pts)
         let (cr, cg, cb) = parseHexColor(hexColor)
 
-        let arrowImgs = makeRetinaPair { x, y, s in
+        let arrowImgs = makeRetinaPair(pts: pts) { x, y, s in
             let cx = s * 0.5
-            let d = hypot(x - cx, y - cx) / (s / 24.0)
-            let rMax = 9.5
+            let d = hypot(x - cx, y - cx) / (s / ptsD)
+            let rMax = 9.5 * ds
             if d >= rMax { return (0, 0, 0, 0) }
             let t = d / rMax
-            var a = pow(1.0 - t, 2.35) * 0.82
-            if d < 3.0 {
-                let u = d / 3.0
-                a = min(0.92, a + (1.0 - u * u) * 0.28)
+            var a = pow(1.0 - t, 2.25) * 0.85
+            if d < 3.2 * ds {
+                let u = d / (3.2 * ds)
+                a = min(0.95, a + (1.0 - u * u) * 0.30)
             }
             return (cr, cg, cb, a)
         }
 
-        let pointingImgs = makeRetinaPair { x, y, s in
+        let pointingImgs = makeRetinaPair(pts: pts) { x, y, s in
             let cx = s * 0.5
-            let d = hypot(x - cx, y - cx) / (s / 24.0)
-            let ringA = pow(max(0.0, 1.0 - abs(d - 7.2) / 1.45), 1.6) * 0.85
-            let auraA = pow(max(0.0, 1.0 - d / 11.2), 2.6) * 0.22
-            let dotA  = pow(max(0.0, 1.0 - d / 2.6), 1.8) * 0.82
-            let a = min(0.95, ringA + auraA + dotA)
+            let d = hypot(x - cx, y - cx) / (s / ptsD)
+            let ringA = pow(max(0.0, 1.0 - abs(d - 7.2 * ds) / (1.5 * sqrt(ds))), 1.6) * 0.88
+            let auraA = pow(max(0.0, 1.0 - d / (11.2 * ds)), 2.6) * 0.24
+            let dotA  = pow(max(0.0, 1.0 - d / (2.7 * ds)), 1.8) * 0.85
+            let a = min(0.96, ringA + auraA + dotA)
             return a > 0.002 ? (cr, cg, cb, a) : (0, 0, 0, 0)
         }
 
-        let ibeamImgs = makeRetinaPair { x, y, s in
+        let ibeamImgs = makeRetinaPair(pts: pts) { x, y, s in
             let cx = s * 0.5
-            let dx = abs(x - cx) / (s / 24.0)
-            let dy = abs(y - cx) / (s / 24.0)
-            let halfH = 9.2
-            if dy > halfH || dx > 2.2 { return (0, 0, 0, 0) }
-            let hx = pow(max(0.0, 1.0 - dx / 1.15), 1.5)
-            let vy = dy < (halfH - 2.6) ? 1.0 : max(0.0, (halfH - dy) / 2.6)
-            return (cr, cg, cb, hx * vy * 0.92)
+            let dx = abs(x - cx) / (s / ptsD)
+            let dy = abs(y - cx) / (s / ptsD)
+            let halfH = 9.2 * ds
+            let halfW = 1.2 * sqrt(ds)
+            if dy > halfH || dx > halfW * 2.0 { return (0, 0, 0, 0) }
+            let hx = pow(max(0.0, 1.0 - dx / halfW), 1.5)
+            let vy = dy < (halfH - 2.6 * ds) ? 1.0 : max(0.0, (halfH - dy) / (2.6 * ds))
+            return (cr, cg, cb, hx * vy * 0.94)
         }
 
-        let handImgs = makeRetinaPair { x, y, s in
+        let handImgs = makeRetinaPair(pts: pts) { x, y, s in
             let cx = s * 0.5
-            let d = hypot(x - cx, y - cx) / (s / 24.0)
-            let rMax = 11.0
+            let d = hypot(x - cx, y - cx) / (s / ptsD)
+            let rMax = 11.0 * ds
             if d >= rMax { return (0, 0, 0, 0) }
             let t = d / rMax
-            var a = pow(1.0 - t, 2.2) * 0.86
-            if d < 3.6 {
-                let u = d / 3.6
-                a = min(0.94, a + (1.0 - u * u) * 0.28)
+            var a = pow(1.0 - t, 2.15) * 0.88
+            if d < 3.6 * ds {
+                let u = d / (3.6 * ds)
+                a = min(0.95, a + (1.0 - u * u) * 0.30)
             }
             return (cr, cg, cb, a)
         }
@@ -188,9 +193,9 @@ final class SystemCapeManager {
         ]
 
         let cid = getMainConn()
-        let size = CGSize(width: 24, height: 24)
-        let hot = CGPoint(x: 12, y: 12)
-        let bounds = CGRect(x: 12, y: 12, width: 24, height: 24)
+        let size = CGSize(width: pts, height: pts)
+        let hot = CGPoint(x: ptsD * 0.5, y: ptsD * 0.5)
+        let bounds = CGRect(x: hot.x, y: hot.y, width: ptsD, height: ptsD)
 
         var okCount = 0
         for (key, imgs) in mapping {
@@ -406,9 +411,11 @@ struct SpeciesMeta {
     let jsonObj: [String: Any]
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     private var overlayWindow: NSWindow!
     private var webView: WKWebView!
+    private var settingsWindow: NSWindow?
+    private var settingsWebView: WKWebView?
     private var statusItem: NSStatusItem!
     private var activeScreen: NSScreen?
     private var mouseTimer: Timer?
@@ -418,10 +425,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     private var speciesList: [SpeciesMeta] = []
     private var currentSpeciesId = "morpho"
     private var currentScale: Double = 1.05
+    private var currentFollowSpeed: Double = 1.0
+    private var currentDotScale: Double = 1.0
     private var pollenEnabled = true
     private var softCapeEnabled = true
     private var isPaused = false
     private let capeManager = SystemCapeManager()
+    private var dotUpdateWorkItem: DispatchWorkItem?
 
     private var currentAccentHex: String {
         speciesList.first(where: { $0.id == currentSpeciesId })?.accentHex ?? "#3464b8"
@@ -441,6 +451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        loadSavedPrefs()
         ensureUserSpeciesFolder()
         loadAllSpecies()
         setupOverlayWindow()
@@ -464,6 +475,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         )
     }
 
+    private func loadSavedPrefs() {
+        let d = UserDefaults.standard
+        if let sp = d.string(forKey: "species") { currentSpeciesId = sp }
+        if d.object(forKey: "scale") != nil { currentScale = d.double(forKey: "scale") }
+        if d.object(forKey: "followSpeed") != nil { currentFollowSpeed = d.double(forKey: "followSpeed") }
+        if d.object(forKey: "dotScale") != nil { currentDotScale = d.double(forKey: "dotScale") }
+        if d.object(forKey: "pollen") != nil { pollenEnabled = d.bool(forKey: "pollen") }
+        if d.object(forKey: "softCape") != nil { softCapeEnabled = d.bool(forKey: "softCape") }
+    }
+
+    private func savePrefs() {
+        let d = UserDefaults.standard
+        d.set(currentSpeciesId, forKey: "species")
+        d.set(currentScale, forKey: "scale")
+        d.set(currentFollowSpeed, forKey: "followSpeed")
+        d.set(currentDotScale, forKey: "dotScale")
+        d.set(pollenEnabled, forKey: "pollen")
+        d.set(softCapeEnabled, forKey: "softCape")
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         capeManager.restoreDefaults()
     }
@@ -474,7 +505,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
 
     private func syncSoftCapeState() {
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale)
         } else {
             capeManager.restoreDefaults()
         }
@@ -516,7 +547,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         scanFolder(bundledWebRoot.appendingPathComponent("species"))
         scanFolder(userSpeciesDir)
 
-        let preferred = ["morpho", "swallowtail", "luna", "sakura"]
+        let preferred = ["morpho", "swallowtail", "luna", "sakura", "kallima"]
         let sortedIds = preferred.filter { byId[$0] != nil } + orderedIds.filter { !preferred.contains($0) }
         speciesList = sortedIds.compactMap { byId[$0] }
         if !speciesList.contains(where: { $0.id == currentSpeciesId }), let first = speciesList.first {
@@ -565,10 +596,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        if webView === self.settingsWebView {
+            pushStateToSettingsWindow()
+            return
+        }
         webLoaded = true
         pushSpeciesToWeb()
         evalJS("window.PapillonBridge?.setSpecies(\(jsString(currentSpeciesId)));")
         evalJS("window.PapillonBridge?.setScale(\(currentScale));")
+        evalJS("window.PapillonBridge?.setFollowSpeed(\(currentFollowSpeed));")
+        evalJS("window.PapillonBridge?.setDotScale(\(currentDotScale));")
         evalJS("window.PapillonBridge?.setPollen(\(pollenEnabled ? "true" : "false"));")
         evalJS("window.PapillonBridge?.setMistDot(false);")
         syncAppearance()
@@ -643,7 +680,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         let bodyDict = species["body"] as? [String: Any]
         let cBody  = parseColorHex(bodyDict?["thorax"] as? String, fallback: .labelColor)
 
-        let hasTail = (species["id"] as? String) == "swallowtail" || (species["id"] as? String) == "luna"
+        let hasTail = ["swallowtail", "luna", "kallima"].contains(species["id"] as? String ?? "")
 
         // 1. Back (far) wing silhouette — slightly tucked behind, deeper mid-base tone
         let backWing = CGMutablePath()
@@ -727,7 +764,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     private func rebuildMenu() {
         let menu = NSMenu()
 
-        // 1. Species selector (clean, direct)
         for sp in speciesList {
             let item = NSMenuItem(title: sp.name, action: #selector(selectSpecies(_:)), keyEquivalent: "")
             item.target = self
@@ -737,58 +773,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         }
         menu.addItem(.separator())
 
-        // 2. Size submenu
-        let sizeMenu = NSMenu()
-        let sizes: [(String, Double)] = [
-            ("小巧", 0.8),
-            ("标准", 1.05),
-            ("舒展", 1.3),
-            ("大蝶", 1.6),
-        ]
-        for (label, val) in sizes {
-            let item = NSMenuItem(title: label, action: #selector(selectScale(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = val
-            item.state = abs(currentScale - val) < 0.05 ? .on : .off
-            sizeMenu.addItem(item)
-        }
-        let sizeRoot = NSMenuItem(title: "大小", action: nil, keyEquivalent: "")
-        sizeRoot.submenu = sizeMenu
-        menu.addItem(sizeRoot)
+        let prefsItem = NSMenuItem(title: "偏好设置…", action: #selector(openSettingsWindow), keyEquivalent: ",")
+        prefsItem.target = self
+        menu.addItem(prefsItem)
 
-        // 3. Secondary settings tucked cleanly into one submenu
-        let prefsMenu = NSMenu()
-
-        let capeItem = NSMenuItem(title: "柔光指针", action: #selector(toggleSoftCape), keyEquivalent: "")
-        capeItem.target = self
-        capeItem.state = softCapeEnabled ? .on : .off
-        prefsMenu.addItem(capeItem)
-
-        let pollenItem = NSMenuItem(title: "微光鳞粉", action: #selector(togglePollen), keyEquivalent: "")
-        pollenItem.target = self
-        pollenItem.state = pollenEnabled ? .on : .off
-        prefsMenu.addItem(pollenItem)
-
-        prefsMenu.addItem(.separator())
-
-        let openFolderItem = NSMenuItem(title: "自定义蝴蝶文件夹…", action: #selector(openSpeciesFolder), keyEquivalent: "")
-        openFolderItem.target = self
-        prefsMenu.addItem(openFolderItem)
-
-        let reloadItem = NSMenuItem(title: "重新扫描品种", action: #selector(reloadSpecies), keyEquivalent: "r")
-        reloadItem.target = self
-        prefsMenu.addItem(reloadItem)
-
-        let prefsRoot = NSMenuItem(title: "设置", action: nil, keyEquivalent: "")
-        prefsRoot.submenu = prefsMenu
-        menu.addItem(prefsRoot)
-
-        menu.addItem(.separator())
-
-        // 4. Pause & Quit
         let pauseItem = NSMenuItem(title: isPaused ? "恢复" : "暂停", action: #selector(togglePause), keyEquivalent: "p")
         pauseItem.target = self
         menu.addItem(pauseItem)
+
+        menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "退出 Papillon", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
@@ -797,41 +790,166 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         statusItem.menu = menu
     }
 
-    @objc private func selectSpecies(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
+    @objc private func openSettingsWindow() {
+        if let win = settingsWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            win.makeKeyAndOrderFront(nil)
+            pushStateToSettingsWindow()
+            return
+        }
+
+        let win = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 390, height: 555),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        win.title = "Papillon 偏好设置"
+        win.isReleasedWhenClosed = false
+        win.center()
+
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(LocalAssetSchemeHandler(webRoot: bundledWebRoot), forURLScheme: "papillon")
+        config.userContentController.add(self, name: "papillonSettings")
+
+        let swv = WKWebView(frame: win.contentView!.bounds, configuration: config)
+        swv.autoresizingMask = [.width, .height]
+        swv.navigationDelegate = self
+        win.contentView?.addSubview(swv)
+
+        settingsWindow = win
+        settingsWebView = swv
+
+        if let url = URL(string: "papillon://app/settings.html") {
+            swv.load(URLRequest(url: url))
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        win.makeKeyAndOrderFront(nil)
+    }
+
+    private func pushStateToSettingsWindow() {
+        guard let swv = settingsWebView else { return }
+        let spItems: [[String: Any]] = speciesList.map { sp in
+            [
+                "id": sp.id,
+                "name": sp.name,
+                "accent": sp.accentHex,
+                "swatch": (sp.jsonObj["swatch"] as? String) ?? sp.accentHex,
+            ]
+        }
+        let payload: [String: Any] = [
+            "platform": "macos",
+            "accent": currentAccentHex,
+            "species": spItems,
+            "currentSpeciesId": currentSpeciesId,
+            "scale": currentScale,
+            "followSpeed": currentFollowSpeed,
+            "dotScale": currentDotScale,
+            "softCapeEnabled": softCapeEnabled,
+            "pollenEnabled": pollenEnabled,
+            "isPaused": isPaused,
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload),
+           let json = String(data: data, encoding: .utf8) {
+            swv.evaluateJavaScript("window.SettingsBridge?.setState(\(json));", completionHandler: nil)
+        }
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any],
+              let action = body["action"] as? String else { return }
+
+        switch action {
+        case "setSpecies":
+            if let id = body["value"] as? String {
+                applySpecies(id)
+            }
+        case "setScale":
+            if let v = body["value"] as? Double {
+                currentScale = v
+                evalJS("window.PapillonBridge?.setScale(\(v));")
+                savePrefs()
+            }
+        case "setFollowSpeed":
+            if let v = body["value"] as? Double {
+                currentFollowSpeed = v
+                evalJS("window.PapillonBridge?.setFollowSpeed(\(v));")
+                savePrefs()
+            }
+        case "setDotScale":
+            if let v = body["value"] as? Double {
+                currentDotScale = v
+                evalJS("window.PapillonBridge?.setDotScale(\(v));")
+                savePrefs()
+                // Debounce hardware cursor re-registration slightly while dragging slider
+                dotUpdateWorkItem?.cancel()
+                let work = DispatchWorkItem { [weak self] in
+                    self?.syncSoftCapeState()
+                }
+                dotUpdateWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
+            }
+        case "setSoftCape":
+            if let v = body["value"] as? Bool {
+                softCapeEnabled = v
+                syncSoftCapeState()
+                savePrefs()
+            }
+        case "setPollen":
+            if let v = body["value"] as? Bool {
+                pollenEnabled = v
+                evalJS("window.PapillonBridge?.setPollen(\(v ? "true" : "false"));")
+                savePrefs()
+            }
+        case "setPaused":
+            if let v = body["value"] as? Bool {
+                isPaused = v
+                evalJS("window.PapillonBridge?.setPaused(\(v ? "true" : "false"));")
+                syncSoftCapeState()
+                updateStatusBarIcon()
+                rebuildMenu()
+            }
+        case "openFolder":
+            openSpeciesFolder()
+        case "reloadSpecies":
+            reloadSpecies()
+        case "resetDefaults":
+            currentScale = 1.05
+            currentFollowSpeed = 1.0
+            currentDotScale = 1.0
+            pollenEnabled = true
+            softCapeEnabled = true
+            isPaused = false
+            evalJS("window.PapillonBridge?.setScale(\(currentScale));")
+            evalJS("window.PapillonBridge?.setFollowSpeed(\(currentFollowSpeed));")
+            evalJS("window.PapillonBridge?.setDotScale(\(currentDotScale));")
+            evalJS("window.PapillonBridge?.setPollen(true);")
+            evalJS("window.PapillonBridge?.setPaused(false);")
+            syncSoftCapeState()
+            updateStatusBarIcon()
+            savePrefs()
+            rebuildMenu()
+            pushStateToSettingsWindow()
+        default:
+            break
+        }
+    }
+
+    private func applySpecies(_ id: String) {
         currentSpeciesId = id
         evalJS("window.PapillonBridge?.setSpecies(\(jsString(id)));")
-        // Immediately re-color the hardware mist cursor & menu bar butterfly icon to match!
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale)
         }
+        savePrefs()
         updateStatusBarIcon()
         rebuildMenu()
+        pushStateToSettingsWindow()
     }
 
-    @objc private func selectScale(_ sender: NSMenuItem) {
-        guard let val = sender.representedObject as? Double else { return }
-        currentScale = val
-        evalJS("window.PapillonBridge?.setScale(\(val));")
-        rebuildMenu()
-    }
-
-    @objc private func toggleSoftCape() {
-        softCapeEnabled.toggle()
-        syncSoftCapeState()
-        rebuildMenu()
-    }
-
-    @objc private func forceRestoreCursor() {
-        softCapeEnabled = false
-        capeManager.restoreDefaults()
-        rebuildMenu()
-    }
-
-    @objc private func togglePollen() {
-        pollenEnabled.toggle()
-        evalJS("window.PapillonBridge?.setPollen(\(pollenEnabled ? "true" : "false"));")
-        rebuildMenu()
+    @objc private func selectSpecies(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        applySpecies(id)
     }
 
     @objc private func togglePause() {
@@ -840,6 +958,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         syncSoftCapeState()
         updateStatusBarIcon()
         rebuildMenu()
+        pushStateToSettingsWindow()
     }
 
     @objc private func openSpeciesFolder() {
@@ -851,10 +970,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         pushSpeciesToWeb()
         evalJS("window.PapillonBridge?.setSpecies(\(jsString(currentSpeciesId)));")
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale)
         }
         updateStatusBarIcon()
         rebuildMenu()
+        pushStateToSettingsWindow()
     }
 
     @objc private func quitApp() {

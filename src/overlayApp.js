@@ -54,6 +54,12 @@ window.PapillonBridge = {
   setScale(scale) {
     controller.scale = Math.max(0.5, Math.min(2.2, Number(scale) || 1.0));
   },
+  setFollowSpeed(speed) {
+    controller.followSpeed = Math.max(0.35, Math.min(3.0, Number(speed) || 1.0));
+  },
+  setDotScale(dotScale) {
+    controller.dotScale = Math.max(0.6, Math.min(2.6, Number(dotScale) || 1.0));
+  },
   setPollen(enabled) {
     controller.pollenEnabled = Boolean(enabled);
   },

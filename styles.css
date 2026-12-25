@@ -293,6 +293,32 @@ html.hide-native-cursor * {
   margin: 0;
 }
 
+.pill-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--ink);
+  user-select: none;
+}
+
+.pill-slider input[type="range"] {
+  width: 76px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+.pill-slider output {
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink-muted);
+  min-width: 30px;
+}
+
 /* 6-Card Interactive Cursor Sandbox */
 .sandbox-grid {
   margin-top: 28px;

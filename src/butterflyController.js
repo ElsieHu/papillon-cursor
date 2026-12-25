@@ -94,6 +94,8 @@ export class ButterflyController {
     this.alwaysShowAnchor = false; // True in desktop mode when OS cursor is hidden
     this.showRig = false;
     this.scale = 1.04;
+    this.followSpeed = 1.0; // 0.4 (dreamy) .. 1.0 (balanced) .. 3.0 (instant)
+    this.dotScale = 1.0;    // 0.7 (delicate) .. 1.0 (default) .. 2.2 (large accessible)
     this.physics = { ...DEFAULT_PHYSICS };
   }
 
@@ -223,7 +225,8 @@ export class ButterflyController {
     const desiredX = this.targetX + restOffset.dx;
     const desiredY = this.targetY + restOffset.dy;
 
-    const followRate = this.isDragging ? 11.5 : 9.5;
+    const baseFollow = this.isDragging ? 11.5 : 9.5;
+    const followRate = this.followSpeed >= 2.85 ? 60 : baseFollow * Math.max(0.35, this.followSpeed);
     const prevX = this.x;
     const prevY = this.y;
     this.x = lerp(this.x, desiredX, 1 - Math.exp(-followRate * clampedDt));
@@ -505,9 +508,10 @@ export class ButterflyController {
     ctx.globalAlpha = this.reticleOpacity;
 
     // 2. Smart auto-appearing organic anchor (pure translucent tint, no white plastic core!)
+    const ds = Math.max(0.6, Math.min(2.6, this.dotScale || 1.0));
     if (this.hoverContext === 'text') {
       // Gossamer vertical light-thread I-beam (fades smoothly at both ends)
-      const h = 9.5;
+      const h = 9.5 * ds;
       const grad = ctx.createLinearGradient(tx, ty - h, tx, ty + h);
       grad.addColorStop(0, `${species.accent}00`);
       grad.addColorStop(0.22, `${species.accent}cc`);
@@ -516,7 +520,7 @@ export class ButterflyController {
       grad.addColorStop(1, `${species.accent}00`);
 
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.5 * Math.sqrt(ds);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tx, ty - h);
@@ -524,12 +528,12 @@ export class ButterflyController {
       ctx.stroke();
     } else {
       // Pure monochrome tinted watercolor/mist mote — no white center, no hard edge
-      const outerR = (10.5 + breathe * 1.2) * this.reticleScale;
+      const outerR = (10.5 + breathe * 1.2) * this.reticleScale * ds;
       const tint = isDark ? (species.swatch || species.accent) : species.accent;
       const mist = ctx.createRadialGradient(tx, ty, 0, tx, ty, outerR);
-      mist.addColorStop(0, `${tint}b8`);
-      mist.addColorStop(0.28, `${tint}66`);
-      mist.addColorStop(0.62, `${tint}1f`);
+      mist.addColorStop(0, `${tint}cc`);
+      mist.addColorStop(0.32, `${tint}72`);
+      mist.addColorStop(0.64, `${tint}24`);
       mist.addColorStop(1, `${tint}00`);
 
       ctx.fillStyle = mist;
