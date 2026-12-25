@@ -8,6 +8,7 @@
     :root {
       --bg: #f6f4ef;
       --card: #fffefa;
+      --stage: #f0ede5;
       --border: rgba(30, 26, 22, 0.1);
       --border-strong: rgba(30, 26, 22, 0.22);
       --ink: #1d1b18;
@@ -19,6 +20,7 @@
       :root {
         --bg: #16181f;
         --card: #1f232e;
+        --stage: #151821;
         --border: rgba(238, 242, 255, 0.1);
         --border-strong: rgba(238, 242, 255, 0.22);
         --ink: #f2f0ea;
@@ -39,34 +41,24 @@
       user-select: none;
     }
     .wrap {
-      padding: 18px 20px 20px;
+      padding: 16px 18px 18px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-    }
-    .header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-    }
-    .header h1 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-    }
-    .header span {
-      font-size: 11.5px;
-      color: var(--muted);
+      gap: 12px;
     }
     .section {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 13px 14px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
     .section-title {
       font-size: 11px;
@@ -76,26 +68,85 @@
       color: var(--muted);
       margin: 0;
     }
+    /* Live 2.5D Butterfly Preview Stage */
+    .preview-stage {
+      position: relative;
+      width: 100%;
+      height: 136px;
+      border-radius: 10px;
+      background:
+        radial-gradient(circle at 50% 48%, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 66%),
+        var(--stage);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    #preview-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .preview-meta {
+      position: absolute;
+      left: 11px;
+      bottom: 8px;
+      pointer-events: none;
+    }
+    .preview-meta strong {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .preview-meta span {
+      display: block;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .pose-switch {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--card) 86%, transparent);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+    .pose-switch button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .pose-switch button.active {
+      background: var(--accent);
+      color: #fff;
+    }
     .species-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 7px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .sp-btn {
       appearance: none;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--ink);
-      border-radius: 9px;
-      padding: 8px 10px;
-      display: flex;
+      border-radius: 999px;
+      padding: 5px 10px;
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-size: 12.5px;
+      gap: 6px;
+      font-size: 12px;
       font-weight: 500;
       cursor: pointer;
-      transition: all 0.16s ease;
-      text-align: left;
+      transition: all 0.15s ease;
     }
     .sp-btn:hover {
       border-color: var(--border-strong);
@@ -106,8 +157,8 @@
       color: var(--ink);
     }
     .sp-dot {
-      width: 11px;
-      height: 11px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       flex-shrink: 0;
       border: 1px solid rgba(0,0,0,0.16);
@@ -115,7 +166,7 @@
     .slider-item {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
     .slider-head {
       display: flex;
@@ -149,7 +200,7 @@
     }
     .toggle-row small {
       display: block;
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--muted);
     }
     .toggle-row input {
@@ -168,7 +219,7 @@
       background: var(--card);
       color: var(--ink);
       border-radius: 9px;
-      padding: 8px 10px;
+      padding: 7px 10px;
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
@@ -182,16 +233,28 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="header">
-      <h1>Papillon 偏好设置</h1>
-      <span id="platform-badge">桌面伴飞指针</span>
-    </div>
-
+    <!-- 1. Butterfly Picker with Live 2.5D Animated Preview -->
     <div class="section">
-      <p class="section-title">蝴蝶品种</p>
+      <div class="section-head">
+        <p class="section-title">蝴蝶品种与实时预览</p>
+      </div>
+
+      <div class="preview-stage">
+        <canvas id="preview-canvas"></canvas>
+        <div class="pose-switch" id="pose-switch">
+          <button data-pose="cruise" class="active">展翅飞翔</button>
+          <button data-pose="rest">合翅背面</button>
+        </div>
+        <div class="preview-meta">
+          <strong id="preview-name">月光闪蝶</strong>
+          <span id="preview-desc">宽阔天鹅绒波浪翅缘 · 靛蓝虹彩光泽</span>
+        </div>
+      </div>
+
       <div class="species-grid" id="species-grid"></div>
     </div>
 
+    <!-- 2. Sliders -->
     <div class="section">
       <p class="section-title">手感与视觉</p>
 
@@ -222,6 +285,7 @@
       </div>
     </div>
 
+    <!-- 3. Toggles -->
     <div class="section">
       <p class="section-title">显示选项</p>
 
@@ -257,7 +321,10 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { SPECIES, getSpeciesById, registerSpeciesList } from './src/species.js';
+    import { getClipById, renderButterfly, DEFAULT_PHYSICS } from './src/wingPhysics.js';
+
     function emit(action, value) {
       const payload = { action, value };
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.papillonSettings) {
@@ -267,7 +334,13 @@
       }
     }
 
+    const canvas = document.getElementById('preview-canvas');
+    const ctx = canvas.getContext('2d');
+    const previewName = document.getElementById('preview-name');
+    const previewDesc = document.getElementById('preview-desc');
+    const poseSwitch = document.getElementById('pose-switch');
     const grid = document.getElementById('species-grid');
+
     const inScale = document.getElementById('in-scale');
     const outScale = document.getElementById('out-scale');
     const inFollow = document.getElementById('in-follow');
@@ -279,6 +352,62 @@
     const inPollen = document.getElementById('in-pollen');
     const inPaused = document.getElementById('in-paused');
 
+    let selectedId = SPECIES[0].id;
+    let hoveredId = null;
+    let previewPoseId = 'cruise';
+    let previewTime = 0;
+
+    function resizePreview() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    }
+    window.addEventListener('resize', resizePreview);
+    resizePreview();
+
+    function updatePreviewLabels() {
+      const sp = getSpeciesById(hoveredId || selectedId);
+      previewName.textContent = sp.name;
+      previewDesc.textContent = sp.desc || sp.latin || '';
+      document.documentElement.style.setProperty('--accent', sp.accent || '#3464b8');
+    }
+
+    function renderGrid() {
+      grid.innerHTML = '';
+      for (const sp of SPECIES) {
+        const btn = document.createElement('button');
+        btn.className = 'sp-btn' + (sp.id === selectedId ? ' active' : '');
+        btn.innerHTML = `<span class="sp-dot" style="background:${sp.swatch || sp.accent || '#3464b8'}"></span><span>${sp.name}</span>`;
+        btn.addEventListener('pointerenter', () => {
+          hoveredId = sp.id;
+          updatePreviewLabels();
+        });
+        btn.addEventListener('pointerleave', () => {
+          hoveredId = null;
+          updatePreviewLabels();
+        });
+        btn.addEventListener('click', () => {
+          selectedId = sp.id;
+          hoveredId = null;
+          renderGrid();
+          updatePreviewLabels();
+          emit('setSpecies', sp.id);
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    poseSwitch.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        previewPoseId = btn.dataset.pose;
+        poseSwitch.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+
     function formatFollow(v) {
       if (v >= 2.85) return '紧跟无延迟';
       if (v <= 0.55) return `${v.toFixed(1)}× 飘逸`;
@@ -287,22 +416,18 @@
 
     window.SettingsBridge = {
       setState(st) {
-        if (st.accent) {
-          document.documentElement.style.setProperty('--accent', st.accent);
-        }
         if (st.platform === 'windows') {
           rowSoftCape.style.display = 'none';
         }
-        if (Array.isArray(st.species)) {
-          grid.innerHTML = '';
-          for (const sp of st.species) {
-            const btn = document.createElement('button');
-            btn.className = 'sp-btn' + (sp.id === st.currentSpeciesId ? ' active' : '');
-            btn.innerHTML = `<span class="sp-dot" style="background:${sp.swatch || sp.accent || '#3464b8'}"></span><span>${sp.name}</span>`;
-            btn.addEventListener('click', () => emit('setSpecies', sp.id));
-            grid.appendChild(btn);
-          }
+        if (Array.isArray(st.speciesFull) && st.speciesFull.length > 0) {
+          registerSpeciesList(st.speciesFull);
         }
+        if (st.currentSpeciesId) {
+          selectedId = st.currentSpeciesId;
+        }
+        renderGrid();
+        updatePreviewLabels();
+
         if (typeof st.scale === 'number') {
           inScale.value = Math.round(st.scale * 100);
           outScale.textContent = `${st.scale.toFixed(2)}×`;
@@ -349,6 +474,44 @@
     document.getElementById('btn-folder').addEventListener('click', () => emit('openFolder', true));
     document.getElementById('btn-reload').addEventListener('click', () => emit('reloadSpecies', true));
     document.getElementById('btn-reset').addEventListener('click', () => emit('resetDefaults', true));
+
+    // Live 2.5D Preview Loop
+    let lastTs = performance.now();
+    const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      previewTime += dt;
+
+      const rect = canvas.parentElement.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      const sp = getSpeciesById(hoveredId || selectedId);
+      const clip = getClipById(previewPoseId);
+      const u = (previewTime % clip.duration) / clip.duration;
+      const pose = clip.sample(u);
+      const isRest = previewPoseId === 'rest';
+
+      renderButterfly(ctx, {
+        x: rect.width * 0.52,
+        y: rect.height * (isRest ? 0.56 : 0.48),
+        scale: isRest ? 1.55 : 1.48,
+        yaw: isRest ? -0.68 : -0.35,
+        pose,
+        species: sp,
+        physics: DEFAULT_PHYSICS,
+        tiltDeg: isRest ? 52 : 28,
+        showRig: false,
+        showHotspot: false,
+        isDark: darkMq.matches,
+      });
+
+      requestAnimationFrame(tick);
+    }
+
+    renderGrid();
+    updatePreviewLabels();
+    requestAnimationFrame(tick);
   </script>
 </body>
 </html>
