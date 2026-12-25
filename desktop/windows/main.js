@@ -112,12 +112,7 @@ function pushStateToSettingsWindow() {
   const payload = {
     platform: 'windows',
     accent: active ? active.accent : '#3464b8',
-    species: speciesList.map((s) => ({
-      id: s.id,
-      name: s.name,
-      accent: s.accent,
-      swatch: s.swatch || s.accent,
-    })),
+    speciesFull: speciesList,
     currentSpeciesId,
     scale: currentScale,
     followSpeed: currentFollowSpeed,
@@ -140,8 +135,8 @@ function openSettingsWindow() {
   }
 
   settingsWin = new BrowserWindow({
-    width: 400,
-    height: 540,
+    width: 420,
+    height: 640,
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -215,21 +210,11 @@ function createOverlayWindow() {
 
 function rebuildTrayMenu() {
   if (!tray) return;
+  const active = speciesList.find((s) => s.id === currentSpeciesId);
   const menu = Menu.buildFromTemplate([
-    ...speciesList.map((sp) => ({
-      label: sp.name,
-      type: 'radio',
-      checked: sp.id === currentSpeciesId,
-      click: () => {
-        currentSpeciesId = sp.id;
-        evalJS(`window.PapillonBridge?.setSpecies(${JSON.stringify(sp.id)});`);
-        savePrefs();
-        rebuildTrayMenu();
-        pushStateToSettingsWindow();
-      },
-    })),
+    { label: `当前：${active ? active.name : '月光闪蝶'}`, enabled: false },
     { type: 'separator' },
-    { label: '偏好设置…', click: () => openSettingsWindow() },
+    { label: '偏好设置与蝴蝶预览…', click: () => openSettingsWindow() },
     {
       label: isPaused ? '恢复' : '暂停',
       click: () => {

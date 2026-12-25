@@ -456,6 +456,36 @@ function getWingTemplates(species) {
       }
     : null;
 
+  const dorsalBand = species.dorsal.diagonalBand
+    ? {
+        ...species.dorsal.diagonalBand,
+        pts: species.dorsal.diagonalBand.points.map(([x, y]) => annotatePoint(x, y, 36, -24, 32)),
+      }
+    : null;
+
+  const apexTip = species.dorsal.apexTip
+    ? {
+        ...species.dorsal.apexTip,
+        pts: species.dorsal.apexTip.points.map(([x, y]) => annotatePoint(x, y, 36, -24, 32)),
+      }
+    : null;
+
+  const leafMidrib = species.ventral.leafMidrib
+    ? {
+        fore: species.ventral.leafMidrib.fore.map(([x, y]) => annotatePoint(x, y, 36, -24, 32)),
+        hind: species.ventral.leafMidrib.hind.map(([x, y]) => annotatePoint(x, y, 34, -2, 42)),
+        lateralFore: species.ventral.leafMidrib.lateralFore.map((l) =>
+          l.map(([x, y]) => annotatePoint(x, y, 36, -24, 32))
+        ),
+        lateralHind: species.ventral.leafMidrib.lateralHind.map((l) =>
+          l.map(([x, y]) => annotatePoint(x, y, 34, -2, 42))
+        ),
+        speckles: (species.ventral.leafMidrib.speckles || []).map(([x, y]) =>
+          annotatePoint(x, y, y < 2 ? 36 : 34, y < 2 ? -24 : -2, y < 2 ? 32 : 42)
+        ),
+      }
+    : null;
+
   const tpl = {
     forePts,
     hindPts,
@@ -465,6 +495,9 @@ function getWingTemplates(species) {
     ventralEyespots,
     dorsalOcellus,
     hindOcellus,
+    dorsalBand,
+    apexTip,
+    leafMidrib,
   };
   wingCache.set(species.id, tpl);
   return tpl;
@@ -687,6 +720,88 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
   // Everything inside wing silhouette is clipped cleanly
   ctx.save();
   ctx.clip();
+
+  // Optional iconic diagonal golden sash & dark apex tip (Kallima inachus!)
+  if (w.isDorsal && !w.isHind && tpl.dorsalBand) {
+    ctx.save();
+    ctx.beginPath();
+    tpl.dorsalBand.pts.forEach((pt, idx) => {
+      const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, false);
+      const p = proj.project(lx, ly, lz);
+      if (idx === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    });
+    ctx.closePath();
+    const bandGrad = ctx.createLinearGradient(w.rootP.sx, w.rootP.sy, w.tipP.sx, w.tipP.sy);
+    bandGrad.addColorStop(0.25, tpl.dorsalBand.color);
+    bandGrad.addColorStop(0.65, tpl.dorsalBand.highlight || tpl.dorsalBand.color);
+    bandGrad.addColorStop(1, tpl.dorsalBand.color);
+    ctx.globalAlpha = 0.96;
+    ctx.fillStyle = bandGrad;
+    ctx.fill();
+    ctx.restore();
+  }
+  if (w.isDorsal && !w.isHind && tpl.apexTip) {
+    ctx.save();
+    ctx.beginPath();
+    tpl.apexTip.pts.forEach((pt, idx) => {
+      const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, false);
+      const p = proj.project(lx, ly, lz);
+      if (idx === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    });
+    ctx.closePath();
+    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = tpl.apexTip.color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Optional realistic autumn-leaf midrib & lateral veins on ventral underside (Kallima inachus!)
+  if (!w.isDorsal && tpl.leafMidrib) {
+    const midLine = w.isHind ? tpl.leafMidrib.hind : tpl.leafMidrib.fore;
+    const laterals = w.isHind ? tpl.leafMidrib.lateralHind : tpl.leafMidrib.lateralFore;
+
+    ctx.save();
+    // Prominent dark leaf midrib
+    ctx.strokeStyle = 'rgba(48, 28, 12, 0.85)';
+    ctx.lineWidth = Math.max(1.2, 1.9 * scale * 0.78);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    midLine.forEach((pt, idx) => {
+      const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, w.isHind);
+      const p = proj.project(lx, ly, lz);
+      if (idx === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    });
+    ctx.stroke();
+
+    // Angled lateral leaf veins
+    ctx.strokeStyle = 'rgba(56, 34, 16, 0.56)';
+    ctx.lineWidth = Math.max(0.65, 0.95 * scale * 0.75);
+    for (const lat of laterals) {
+      ctx.beginPath();
+      lat.forEach((pt, idx) => {
+        const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, w.isHind);
+        const p = proj.project(lx, ly, lz);
+        if (idx === 0) ctx.moveTo(p.sx, p.sy);
+        else ctx.lineTo(p.sx, p.sy);
+      });
+      ctx.stroke();
+    }
+
+    // Subtle dark dried-leaf speckles
+    ctx.fillStyle = 'rgba(45, 26, 12, 0.38)';
+    for (const sp of tpl.leafMidrib.speckles) {
+      if ((sp.y < 2) !== !w.isHind) continue;
+      const [lx, ly, lz] = transformWingPoint(sp, w.side, w.phase, pose.amp, pose.mid, physics, w.isHind);
+      const p = proj.project(lx, ly, lz);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, Math.max(0.8, 1.25 * scale), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 
   // Velvet outer border band (gives iconic Morpho / Swallowtail / Sakura framing!)
   if (palette.borderBand) {

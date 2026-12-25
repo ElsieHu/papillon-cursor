@@ -763,17 +763,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func rebuildMenu() {
         let menu = NSMenu()
+        let currentName = speciesList.first(where: { $0.id == currentSpeciesId })?.name ?? "月光闪蝶"
 
-        for sp in speciesList {
-            let item = NSMenuItem(title: sp.name, action: #selector(selectSpecies(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = sp.id
-            item.state = (sp.id == currentSpeciesId) ? .on : .off
-            menu.addItem(item)
-        }
+        let statusHeader = NSMenuItem(title: "当前：\(currentName)", action: nil, keyEquivalent: "")
+        statusHeader.isEnabled = false
+        menu.addItem(statusHeader)
         menu.addItem(.separator())
 
-        let prefsItem = NSMenuItem(title: "偏好设置…", action: #selector(openSettingsWindow), keyEquivalent: ",")
+        let prefsItem = NSMenuItem(title: "偏好设置与蝴蝶预览…", action: #selector(openSettingsWindow), keyEquivalent: ",")
         prefsItem.target = self
         menu.addItem(prefsItem)
 
@@ -799,7 +796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
 
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 390, height: 555),
+            contentRect: NSRect(x: 0, y: 0, width: 416, height: 660),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -829,18 +826,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func pushStateToSettingsWindow() {
         guard let swv = settingsWebView else { return }
-        let spItems: [[String: Any]] = speciesList.map { sp in
-            [
-                "id": sp.id,
-                "name": sp.name,
-                "accent": sp.accentHex,
-                "swatch": (sp.jsonObj["swatch"] as? String) ?? sp.accentHex,
-            ]
-        }
         let payload: [String: Any] = [
             "platform": "macos",
             "accent": currentAccentHex,
-            "species": spItems,
+            "speciesFull": speciesList.map { $0.jsonObj },
             "currentSpeciesId": currentSpeciesId,
             "scale": currentScale,
             "followSpeed": currentFollowSpeed,

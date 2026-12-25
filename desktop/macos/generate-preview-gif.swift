@@ -61,6 +61,11 @@ struct Ocellus {
     let isFore: Bool
 }
 
+struct BandPoly {
+    let pts: [(Double, Double, Double)]
+    let color: (CGFloat, CGFloat, CGFloat)
+}
+
 struct SpeciesData {
     let name: String
     let forePts: [(Double, Double, Double)]
@@ -69,6 +74,8 @@ struct SpeciesData {
     let hindVeins: [[(Double, Double, Double)]]
     let pearls: [(Double, Double, Double)]
     let ocelli: [Ocellus]
+    let band: BandPoly?
+    let apex: BandPoly?
     let inner: (CGFloat, CGFloat, CGFloat)
     let mid: (CGFloat, CGFloat, CGFloat)
     let base: (CGFloat, CGFloat, CGFloat)
@@ -120,6 +127,15 @@ for file in order {
         ))
     }
 
+    var band: BandPoly? = nil
+    if let b = dorsal["diagonalBand"] as? [String: Any], let pts = b["points"] as? [[Double]] {
+        band = BandPoly(pts: pts.map { annotate($0[0], $0[1]) }, color: parseHex(b["color"] as? String))
+    }
+    var apex: BandPoly? = nil
+    if let a = dorsal["apexTip"] as? [String: Any], let pts = a["points"] as? [[Double]] {
+        apex = BandPoly(pts: pts.map { annotate($0[0], $0[1]) }, color: parseHex(a["color"] as? String))
+    }
+
     species.append(SpeciesData(
         name: name,
         forePts: sampleLoop(fore),
@@ -128,6 +144,8 @@ for file in order {
         hindVeins: hVeins,
         pearls: pearls,
         ocelli: ocelli,
+        band: band,
+        apex: apex,
         inner: parseHex(dorsal["inner"] as? String),
         mid: parseHex(dorsal["mid"] as? String),
         base: parseHex(dorsal["base"] as? String),
@@ -248,6 +266,30 @@ for f in 0..<frameCount {
             let p1 = project(x: side * 32, y: isHind ? 16 : -14, z: 10, yaw: yaw, alt: alt, cx: cx, cy: cy, scale: sc)
             if let g = CGGradient(colorsSpace: colorSpace, colors: cols, locations: [0, 0.52, 1]) {
                 ctx.drawLinearGradient(g, start: p0, end: p1, options: [.drawsAfterEndLocation])
+            }
+
+            // Optional diagonal orange sash & dark apex tip (Kallima inachus)
+            if !isHind, let b = sp.band {
+                let bp = CGMutablePath()
+                for (i, pt) in b.pts.enumerated() {
+                    let p = projectWingPt(pt, side: side, isHind: false, shadowOnly: false)
+                    if i == 0 { bp.move(to: p) } else { bp.addLine(to: p) }
+                }
+                bp.closeSubpath()
+                ctx.setFillColor(CGColor(red: b.color.0, green: b.color.1, blue: b.color.2, alpha: 0.96))
+                ctx.addPath(bp)
+                ctx.fillPath()
+            }
+            if !isHind, let a = sp.apex {
+                let ap = CGMutablePath()
+                for (i, pt) in a.pts.enumerated() {
+                    let p = projectWingPt(pt, side: side, isHind: false, shadowOnly: false)
+                    if i == 0 { ap.move(to: p) } else { ap.addLine(to: p) }
+                }
+                ap.closeSubpath()
+                ctx.setFillColor(CGColor(red: a.color.0, green: a.color.1, blue: a.color.2, alpha: 0.94))
+                ctx.addPath(ap)
+                ctx.fillPath()
             }
 
             // Velvet outer border band (clipped cleanly inside wing)
