@@ -763,33 +763,43 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
   ctx.save();
   ctx.clip();
 
-  // Optional iconic diagonal sash & smoky apex tip with soft feathered transitions (Kallima / Bluebottle)
+  // Optional iconic diagonal sash & smoky apex tip with smooth curved contours (never jagged rectangles!)
   if (w.isDorsal && tpl.dorsalBand && (tpl.dorsalBand.bothWings || !w.isHind)) {
     const bandPts = w.isHind && tpl.dorsalBand.hindPoints ? tpl.dorsalBand.hindPoints : tpl.dorsalBand.pts;
     if (bandPts && bandPts.length > 2) {
       ctx.save();
-      ctx.beginPath();
-      bandPts.forEach((pt, idx) => {
+      const projPts = bandPts.map((pt) => {
         const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, w.isHind);
-        const p = proj.project(lx, ly, lz);
-        if (idx === 0) ctx.moveTo(p.sx, p.sy);
-        else ctx.lineTo(p.sx, p.sy);
+        return proj.project(lx, ly, lz);
       });
+      // Smooth closed quadratic curve through midpoints for organic botanical shape
+      ctx.beginPath();
+      const n = projPts.length;
+      const firstMidX = (projPts[n - 1].sx + projPts[0].sx) * 0.5;
+      const firstMidY = (projPts[n - 1].sy + projPts[0].sy) * 0.5;
+      ctx.moveTo(firstMidX, firstMidY);
+      for (let i = 0; i < n; i++) {
+        const next = projPts[(i + 1) % n];
+        const midX = (projPts[i].sx + next.sx) * 0.5;
+        const midY = (projPts[i].sy + next.sy) * 0.5;
+        ctx.quadraticCurveTo(projPts[i].sx, projPts[i].sy, midX, midY);
+      }
       ctx.closePath();
+
       const bandGrad = ctx.createLinearGradient(w.rootP.sx, w.rootP.sy, w.tipP.sx, w.tipP.sy);
       if (tpl.dorsalBand.soft) {
-        bandGrad.addColorStop(0.0, `${tpl.dorsalBand.color}00`);
-        bandGrad.addColorStop(0.28, tpl.dorsalBand.color);
+        bandGrad.addColorStop(0.0, `${tpl.dorsalBand.color}22`);
+        bandGrad.addColorStop(0.32, tpl.dorsalBand.color);
         bandGrad.addColorStop(0.62, tpl.dorsalBand.highlight || tpl.dorsalBand.color);
         bandGrad.addColorStop(0.88, tpl.dorsalBand.color);
-        bandGrad.addColorStop(1.0, `${tpl.dorsalBand.color}44`);
-        ctx.filter = `blur(${Math.max(0.8, 1.4 * scale).toFixed(1)}px)`;
+        bandGrad.addColorStop(1.0, `${tpl.dorsalBand.color}22`);
+        ctx.filter = `blur(${Math.max(1.8, 2.8 * scale).toFixed(1)}px)`;
       } else {
         bandGrad.addColorStop(0.15, tpl.dorsalBand.color);
         bandGrad.addColorStop(0.55, tpl.dorsalBand.highlight || tpl.dorsalBand.color);
         bandGrad.addColorStop(0.92, tpl.dorsalBand.color);
       }
-      ctx.globalAlpha = tpl.dorsalBand.alpha ?? 0.94;
+      ctx.globalAlpha = tpl.dorsalBand.alpha ?? 0.9;
       ctx.fillStyle = bandGrad;
       ctx.fill();
       ctx.restore();
