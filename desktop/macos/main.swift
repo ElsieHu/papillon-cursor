@@ -548,8 +548,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         scanFolder(userSpeciesDir)
 
         let preferred = [
-            "morpho", "swallowtail", "luna", "sakura",
-            "kallima", "kallima-leaf", "glasswing", "paperkite", "obsidian", "monarch",
+            "morpho", "swallowtail", "luna", "sakura", "kallima",
+            "glasswing", "obsidian", "sasakia", "lacewing", "sunset", "bluebottle", "apollo",
         ]
         let sortedIds = preferred.filter { byId[$0] != nil } + orderedIds.filter { !preferred.contains($0) }
         speciesList = sortedIds.compactMap { byId[$0] }
@@ -683,7 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let bodyDict = species["body"] as? [String: Any]
         let cBody  = parseColorHex(bodyDict?["thorax"] as? String, fallback: .labelColor)
 
-        let hasTail = ["swallowtail", "luna", "kallima", "kallima-leaf", "obsidian"].contains(species["id"] as? String ?? "")
+        let hasTail = ["swallowtail", "luna", "kallima", "obsidian", "sunset"].contains(species["id"] as? String ?? "")
 
         // 1. Back (far) wing silhouette — slightly tucked behind, deeper mid-base tone
         let backWing = CGMutablePath()

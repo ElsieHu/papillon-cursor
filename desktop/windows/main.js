@@ -81,8 +81,8 @@ function loadAllSpecies() {
   scan(getUserSpeciesDir());
 
   const preferred = [
-    'morpho', 'swallowtail', 'luna', 'sakura',
-    'kallima', 'kallima-leaf', 'glasswing', 'paperkite', 'obsidian', 'monarch',
+    'morpho', 'swallowtail', 'luna', 'sakura', 'kallima',
+    'glasswing', 'obsidian', 'sasakia', 'lacewing', 'sunset', 'bluebottle', 'apollo',
   ];
   const all = [];
   for (const id of preferred) {

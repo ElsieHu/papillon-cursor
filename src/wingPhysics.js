@@ -460,6 +460,9 @@ function getWingTemplates(species) {
     ? {
         ...species.dorsal.diagonalBand,
         pts: species.dorsal.diagonalBand.points.map(([x, y]) => annotatePoint(x, y, 36, -24, 32)),
+        hindPoints: species.dorsal.diagonalBand.hindPoints
+          ? species.dorsal.diagonalBand.hindPoints.map(([x, y]) => annotatePoint(x, y, 34, -2, 42))
+          : null,
       }
     : null;
 
@@ -724,11 +727,17 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
   w.projected.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy)));
   ctx.closePath();
 
-  // Luminous radial-like gradient from wing root to tip
+  // Luminous radial-like gradient from wing root to tip (supports multi-stop rainbow palettes!)
   const grad = ctx.createLinearGradient(w.rootP.sx, w.rootP.sy, w.tipP.sx, w.tipP.sy);
-  grad.addColorStop(0, palette.inner);
-  grad.addColorStop(0.52, palette.mid);
-  grad.addColorStop(1, palette.base);
+  if (w.isDorsal && Array.isArray(palette.multiStops) && palette.multiStops.length >= 2) {
+    for (const [stopPos, stopCol] of palette.multiStops) {
+      grad.addColorStop(stopPos, stopCol);
+    }
+  } else {
+    grad.addColorStop(0, palette.inner);
+    grad.addColorStop(0.52, palette.mid);
+    grad.addColorStop(1, palette.base);
+  }
 
   const ventralAlpha = species.dorsal.translucency < 0.35 ? species.dorsal.translucency + 0.08 : 0.96;
   ctx.globalAlpha = w.isDorsal ? species.dorsal.translucency : ventralAlpha;
@@ -739,25 +748,37 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
   ctx.save();
   ctx.clip();
 
-  // Optional iconic diagonal golden sash & dark apex tip (Kallima inachus!)
-  if (w.isDorsal && !w.isHind && tpl.dorsalBand) {
-    ctx.save();
-    ctx.beginPath();
-    tpl.dorsalBand.pts.forEach((pt, idx) => {
-      const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, false);
-      const p = proj.project(lx, ly, lz);
-      if (idx === 0) ctx.moveTo(p.sx, p.sy);
-      else ctx.lineTo(p.sx, p.sy);
-    });
-    ctx.closePath();
-    const bandGrad = ctx.createLinearGradient(w.rootP.sx, w.rootP.sy, w.tipP.sx, w.tipP.sy);
-    bandGrad.addColorStop(0.25, tpl.dorsalBand.color);
-    bandGrad.addColorStop(0.65, tpl.dorsalBand.highlight || tpl.dorsalBand.color);
-    bandGrad.addColorStop(1, tpl.dorsalBand.color);
-    ctx.globalAlpha = 0.96;
-    ctx.fillStyle = bandGrad;
-    ctx.fill();
-    ctx.restore();
+  // Optional iconic diagonal sash & smoky apex tip with soft feathered transitions (Kallima / Bluebottle)
+  if (w.isDorsal && tpl.dorsalBand && (tpl.dorsalBand.bothWings || !w.isHind)) {
+    const bandPts = w.isHind && tpl.dorsalBand.hindPoints ? tpl.dorsalBand.hindPoints : tpl.dorsalBand.pts;
+    if (bandPts && bandPts.length > 2) {
+      ctx.save();
+      ctx.beginPath();
+      bandPts.forEach((pt, idx) => {
+        const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, w.isHind);
+        const p = proj.project(lx, ly, lz);
+        if (idx === 0) ctx.moveTo(p.sx, p.sy);
+        else ctx.lineTo(p.sx, p.sy);
+      });
+      ctx.closePath();
+      const bandGrad = ctx.createLinearGradient(w.rootP.sx, w.rootP.sy, w.tipP.sx, w.tipP.sy);
+      if (tpl.dorsalBand.soft) {
+        bandGrad.addColorStop(0.0, `${tpl.dorsalBand.color}00`);
+        bandGrad.addColorStop(0.28, tpl.dorsalBand.color);
+        bandGrad.addColorStop(0.62, tpl.dorsalBand.highlight || tpl.dorsalBand.color);
+        bandGrad.addColorStop(0.88, tpl.dorsalBand.color);
+        bandGrad.addColorStop(1.0, `${tpl.dorsalBand.color}44`);
+        ctx.filter = `blur(${Math.max(0.8, 1.4 * scale).toFixed(1)}px)`;
+      } else {
+        bandGrad.addColorStop(0.15, tpl.dorsalBand.color);
+        bandGrad.addColorStop(0.55, tpl.dorsalBand.highlight || tpl.dorsalBand.color);
+        bandGrad.addColorStop(0.92, tpl.dorsalBand.color);
+      }
+      ctx.globalAlpha = tpl.dorsalBand.alpha ?? 0.94;
+      ctx.fillStyle = bandGrad;
+      ctx.fill();
+      ctx.restore();
+    }
   }
   if (w.isDorsal && !w.isHind && tpl.apexTip) {
     ctx.save();
@@ -769,10 +790,22 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
       else ctx.lineTo(p.sx, p.sy);
     });
     ctx.closePath();
-    ctx.globalAlpha = 0.94;
+    if (tpl.apexTip.soft) {
+      ctx.filter = `blur(${Math.max(1.0, 1.8 * scale).toFixed(1)}px)`;
+    }
+    ctx.globalAlpha = 0.92;
     ctx.fillStyle = tpl.apexTip.color;
     ctx.fill();
     ctx.restore();
+  }
+
+  // Subtle botanical wing-base velvet depth near thorax hinge
+  if (w.isDorsal && species.dorsal.translucency > 0.5) {
+    const baseDepth = ctx.createRadialGradient(w.rootP.sx, w.rootP.sy, 0, w.rootP.sx, w.rootP.sy, 14 * scale);
+    baseDepth.addColorStop(0, 'rgba(18, 14, 24, 0.22)');
+    baseDepth.addColorStop(1, 'rgba(18, 14, 24, 0)');
+    ctx.fillStyle = baseDepth;
+    ctx.fill();
   }
 
   // Optional realistic autumn-leaf midrib & lateral veins (ventral or dorsal for autumn-leaf Kallima!)
