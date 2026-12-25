@@ -2,13 +2,13 @@
   "id": "glasswing",
   "name": "宽纹黑脉绡蝶",
   "latin": "Greta oto",
-  "desc": "空灵水晶透明膜翅 · 纤细红褐焦糖镶边与前缘微白斑",
-  "swatch": "#b8745c",
-  "accent": "#9c5942",
-  "wingScale": 1.05,
+  "desc": "全透明玻璃膜翅 · 墨黑翅尖纯白斜斑与后翅红褐铜边",
+  "swatch": "#c45b20",
+  "accent": "#a64a17",
+  "wingScale": 1.06,
   "foreSegments": [
-    [[1.2, -3.0], [12.5, -13.0], [27.5, -17.2], [36.5, -12.2]],
-    [[36.5, -12.2], [37.6, -7.2], [33.2, -0.2], [24.8, 3.8]],
+    [[1.2, -3.0], [12.5, -13.0], [27.5, -17.2], [36.8, -12.2]],
+    [[36.8, -12.2], [38.0, -7.2], [33.5, -0.2], [24.8, 3.8]],
     [[24.8, 3.8], [16.5, 5.6], [8.5, 4.0], [1.4, 1.4]],
     [[1.4, 1.4], [1.1, -0.2], [1.1, -1.6], [1.2, -3.0]]
   ],
@@ -30,31 +30,44 @@
     [[1.8, 4.2], [8.2, 11.6], [10.2, 17.8]]
   ],
   "dorsal": {
-    "base": "#e2eef8",
-    "mid": "#f5fafe",
+    "base": "#e6f2f8",
+    "mid": "#f5fafd",
     "inner": "#ffffff",
-    "borderBand": "#8f4c38",
-    "borderWidth": 2.2,
-    "edge": "#52271b",
-    "vein": "rgba(105, 58, 42, 0.45)",
-    "shimmer": "rgba(210, 240, 255, 0.92)",
-    "pearls": [[24.8, -13.2], [26.8, -12.0]],
-    "pearlColor": "rgba(255, 254, 252, 0.92)",
-    "translucency": 0.14
+    "apexTip": {
+      "color": "#1a1412",
+      "soft": true,
+      "points": [[22.0, -17.8], [38.5, -14.0], [36.2, -3.5], [27.5, -8.5]]
+    },
+    "diagonalBand": {
+      "color": "#ffffff",
+      "highlight": "#ffffff",
+      "bothWings": false,
+      "soft": true,
+      "alpha": 0.92,
+      "points": [[23.0, -15.5], [27.5, -15.0], [31.0, -8.2], [27.0, -7.8]]
+    },
+    "borderBand": "#241914",
+    "hindBorderBand": "#b84e14",
+    "borderWidth": 2.4,
+    "edge": "#261912",
+    "vein": "rgba(38, 28, 22, 0.58)",
+    "shimmer": "rgba(215, 245, 255, 0.92)",
+    "pearls": [],
+    "translucency": 0.12
   },
   "ventral": {
-    "base": "#e4edf5",
+    "base": "#e6f0f5",
     "mid": "#f5f9fc",
     "inner": "#ffffff",
-    "borderBand": "#a66249",
-    "edge": "#693827",
-    "vein": "rgba(115, 66, 48, 0.42)",
+    "borderBand": "#8f3e16",
+    "edge": "#4a2210",
+    "vein": "rgba(75, 42, 26, 0.5)",
     "eyespots": []
   },
   "body": {
-    "thorax": "#3d231a",
-    "abdomen": "#543226",
-    "highlight": "rgba(255, 236, 224, 0.5)"
+    "thorax": "#261d19",
+    "abdomen": "#423630",
+    "highlight": "rgba(245, 240, 235, 0.55)"
   },
-  "pollen": ["#ffffff", "#d8ecff", "#f5ccb8", "#e8f6ff"]
+  "pollen": ["#ffffff", "#d8ecff", "#e88442", "#e8f6ff"]
 }
