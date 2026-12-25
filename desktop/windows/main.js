@@ -82,7 +82,7 @@ function loadAllSpecies() {
 
   const preferred = [
     'helena', 'glasswing', 'pireta', 'kallima', 'sunset',
-    'luna', 'obsidian', 'swallowtail', 'adonis', 'violet',
+    'luna', 'hecuba', 'birdwing', 'euploea', 'monarch',
   ];
   const all = [];
   for (const id of preferred) {

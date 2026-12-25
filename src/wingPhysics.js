@@ -429,6 +429,9 @@ function getWingTemplates(species) {
   const forePearls = (species.dorsal.pearls || []).map(([x, y]) =>
     annotatePoint(x, y, 36, -24, 32)
   );
+  const hindPearls = (species.dorsal.hindPearls || []).map(([x, y]) =>
+    annotatePoint(x, y, 34, -2, 42)
+  );
 
   const ventralEyespots = (species.ventral.eyespots || []).map((es) => ({
     ...es,
@@ -524,6 +527,7 @@ function getWingTemplates(species) {
     foreVeins,
     hindVeins,
     forePearls,
+    hindPearls,
     ventralEyespots,
     dorsalOcellus,
     hindOcellus,
@@ -742,10 +746,13 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
   w.projected.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy)));
   ctx.closePath();
 
-  // Luminous radial-like gradient from wing root to tip (supports multi-stop rainbow palettes!)
+  // Luminous gradient from wing root to tip (supports separate foreStops / hindStops for photo accuracy!)
   const grad = ctx.createLinearGradient(w.rootP.sx, w.rootP.sy, w.tipP.sx, w.tipP.sy);
-  if (w.isDorsal && Array.isArray(palette.multiStops) && palette.multiStops.length >= 2) {
-    for (const [stopPos, stopCol] of palette.multiStops) {
+  const activeStops = w.isDorsal
+    ? (w.isHind ? palette.hindStops : palette.foreStops) || palette.multiStops
+    : null;
+  if (Array.isArray(activeStops) && activeStops.length >= 2) {
+    for (const [stopPos, stopCol] of activeStops) {
       grad.addColorStop(stopPos, stopCol);
     }
   } else {
@@ -915,11 +922,15 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
     ctx.restore();
   }
 
-  // Velvet outer border band (gives iconic Morpho / Swallowtail / Sakura framing!)
-  if (palette.borderBand) {
-    ctx.strokeStyle = palette.borderBand;
+  // Velvet outer border band (supports separate hindBorderBand e.g. Greta oto copper rim or Birdwing emerald!)
+  const activeBorderBand =
+    w.isDorsal && w.isHind && palette.hindBorderBand
+      ? palette.hindBorderBand
+      : palette.borderBand;
+  if (activeBorderBand) {
+    ctx.strokeStyle = activeBorderBand;
     ctx.lineWidth = Math.max(1.5, (species.dorsal.borderWidth || 2.4) * scale * 1.45);
-    ctx.globalAlpha = w.isDorsal ? 0.85 : 0.7;
+    ctx.globalAlpha = w.isDorsal ? 0.88 : 0.7;
     ctx.stroke();
   }
 
@@ -955,14 +966,24 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale) {
     ctx.stroke();
   }
 
-  // Submarginal pearls on dorsal forewing
+  // Submarginal pearls/spots on dorsal forewing & optional hindwing
   if (!w.isHind && w.isDorsal && tpl.forePearls.length > 0) {
     ctx.fillStyle = species.dorsal.pearlColor || '#ffffff';
     for (const pt of tpl.forePearls) {
       const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, false);
       const p = proj.project(lx, ly, lz);
       ctx.beginPath();
-      ctx.arc(p.sx, p.sy, Math.max(0.8, 1.2 * scale), 0, Math.PI * 2);
+      ctx.arc(p.sx, p.sy, Math.max(0.8, (species.dorsal.pearlRadius || 1.25) * scale), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (w.isHind && w.isDorsal && tpl.hindPearls && tpl.hindPearls.length > 0) {
+    ctx.fillStyle = species.dorsal.hindPearlColor || species.dorsal.pearlColor || '#ffffff';
+    for (const pt of tpl.hindPearls) {
+      const [lx, ly, lz] = transformWingPoint(pt, w.side, w.phase, pose.amp, pose.mid, physics, true);
+      const p = proj.project(lx, ly, lz);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, Math.max(0.8, (species.dorsal.hindPearlRadius || 1.35) * scale), 0, Math.PI * 2);
       ctx.fill();
     }
   }
