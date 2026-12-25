@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="./docs/preview.gif" alt="Papillon 四种蝴蝶实时扇翅预览" width="720" />
+  <img src="./docs/preview-v2.gif" alt="Papillon 四种蝴蝶实时扇翅预览" width="720" />
 </p>
 
 ---
