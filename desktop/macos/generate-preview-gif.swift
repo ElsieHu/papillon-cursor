@@ -79,7 +79,7 @@ struct SpeciesData {
     let translucency: CGFloat
 }
 
-let order = ["morpho.json", "swallowtail.json", "luna.json", "sakura.json"]
+let order = ["morpho.json", "swallowtail.json", "luna.json", "sakura.json", "kallima.json"]
 var species: [SpeciesData] = []
 
 for file in order {
@@ -139,8 +139,8 @@ for file in order {
     ))
 }
 
-let W = 720
-let H = 264
+let W = 800
+let H = 256
 let frameCount = 30
 let colorSpace = CGColorSpaceCreateDeviceRGB()
 let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
@@ -198,13 +198,13 @@ for f in 0..<frameCount {
     ctx.stroke(CGRect(x: 1, y: 1, width: W - 2, height: H - 2))
 
     for (idx, sp) in species.enumerated() {
-        let cx = CGFloat(90 + idx * 180)
-        let cy = CGFloat(140)
+        let cx = CGFloat(80 + idx * 160)
+        let cy = CGFloat(136)
         let phase = t * Double.pi * 2.0 + Double(idx) * 0.9
-        let bob = -sin(phase + 0.3) * 4.2
+        let bob = -sin(phase + 0.3) * 4.0
         let alt = 22.0 + bob
         let yaw = -0.35 + sin(t * Double.pi * 2.0 + Double(idx)) * 0.06
-        let sc = 1.68
+        let sc = 1.52
 
         func projectWingPt(_ pt: (Double, Double, Double), side: Double, isHind: Bool, shadowOnly: Bool) -> CGPoint {
             let pBase = isHind ? (phase - 0.30) : phase

@@ -20,13 +20,11 @@ swiftc -O \
   "$ROOT_DIR/desktop/macos/main.swift" \
   -o "$MACOS_DIR/Papillon"
 
-# Bundle shared butterfly engine, extensible species JSONs, and integrated soft cursor cape
+# Bundle shared butterfly engine, settings window, extensible species JSONs
 cp "$ROOT_DIR/overlay.html" "$WEB_DIR/"
+cp "$ROOT_DIR/settings.html" "$WEB_DIR/"
 cp "$ROOT_DIR/src/"*.js "$WEB_DIR/src/"
 cp "$ROOT_DIR/species/"* "$WEB_DIR/species/"
-if [ -f "$ROOT_DIR/dist/Papillon-Soft.cape" ]; then
-  cp "$ROOT_DIR/dist/Papillon-Soft.cape" "$RES_DIR/Papillon-Soft.cape"
-fi
 
 # Generate native macOS AppIcon.icns directly from user's papillon-icon.png
 swift -module-cache-path /tmp/papillon-swift-cache \

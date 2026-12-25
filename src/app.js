@@ -38,6 +38,10 @@ const toggleHideCursor = document.getElementById('toggle-hide-cursor');
 const toggleHotspot = document.getElementById('toggle-hotspot');
 const togglePollen = document.getElementById('toggle-pollen');
 const togglePlayRig = document.getElementById('toggle-play-rig');
+const playFollowSpeed = document.getElementById('play-follow-speed');
+const outPlayFollow = document.getElementById('out-play-follow');
+const playDotScale = document.getElementById('play-dot-scale');
+const outPlayDot = document.getElementById('out-play-dot');
 const liveTriggerText = document.getElementById('live-trigger-text');
 const liveStateText = document.getElementById('live-state-text');
 const liveFlapHz = document.getElementById('live-flap-hz');
@@ -291,6 +295,18 @@ togglePollen.addEventListener('change', () => {
 });
 togglePlayRig.addEventListener('change', () => {
   controller.showRig = togglePlayRig.checked;
+});
+
+playFollowSpeed.addEventListener('input', () => {
+  const v = Number(playFollowSpeed.value) / 100;
+  controller.followSpeed = v;
+  outPlayFollow.textContent = v >= 2.85 ? '紧跟' : `${v.toFixed(1)}×`;
+});
+
+playDotScale.addEventListener('input', () => {
+  const v = Number(playDotScale.value) / 100;
+  controller.dotScale = v;
+  outPlayDot.textContent = `${v.toFixed(1)}×`;
 });
 
 // Detect semantic cursor context under pointer (pointer, text, perch, default)

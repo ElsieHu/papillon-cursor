@@ -18,12 +18,17 @@
     "productName": "Papillon",
     "files": [
       "main.js",
+      "preload.js",
       "package.json"
     ],
     "extraResources": [
       {
         "from": "../../overlay.html",
         "to": "web/overlay.html"
+      },
+      {
+        "from": "../../settings.html",
+        "to": "web/settings.html"
       },
       {
         "from": "../../src",

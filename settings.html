@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Papillon 偏好设置</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #fffefa;
+      --border: rgba(30, 26, 22, 0.1);
+      --border-strong: rgba(30, 26, 22, 0.22);
+      --ink: #1d1b18;
+      --muted: #6c665e;
+      --accent: #3464b8;
+      --accent-soft: rgba(52, 100, 184, 0.12);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #16181f;
+        --card: #1f232e;
+        --border: rgba(238, 242, 255, 0.1);
+        --border-strong: rgba(238, 242, 255, 0.22);
+        --ink: #f2f0ea;
+        --muted: #989da8;
+        --accent: #6ea8ff;
+        --accent-soft: rgba(110, 168, 255, 0.16);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+    .wrap {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .header span {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0;
+    }
+    .species-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .sp-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: left;
+    }
+    .sp-btn:hover {
+      border-color: var(--border-strong);
+    }
+    .sp-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--ink);
+    }
+    .sp-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(0,0,0,0.16);
+    }
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+    }
+    .slider-head output {
+      font-size: 11.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+    }
+    .slider-sub {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: -2px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      margin: 2px 0;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .toggle-row small {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .toggle-row input {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+    }
+    .footer-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      flex: 1;
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <h1>Papillon 偏好设置</h1>
+      <span id="platform-badge">桌面伴飞指针</span>
+    </div>
+
+    <div class="section">
+      <p class="section-title">蝴蝶品种</p>
+      <div class="species-grid" id="species-grid"></div>
+    </div>
+
+    <div class="section">
+      <p class="section-title">手感与视觉</p>
+
+      <div class="slider-item">
+        <div class="slider-head">
+          <span>蝴蝶大小</span>
+          <output id="out-scale">1.05×</output>
+        </div>
+        <input type="range" id="in-scale" min="65" max="180" value="105" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head">
+          <span>蝴蝶跟随速度</span>
+          <output id="out-follow">1.0×</output>
+        </div>
+        <input type="range" id="in-follow" min="40" max="300" value="100" />
+        <div class="slider-sub"><span>悠闲飘逸</span><span>标准灵动</span><span>紧跟无延迟</span></div>
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-head">
+          <span>光点大小（护眼清晰度）</span>
+          <output id="out-dot">1.0×</output>
+        </div>
+        <input type="range" id="in-dot" min="70" max="220" value="100" />
+        <div class="slider-sub"><span>小巧精致</span><span>标准</span><span>清晰大光点</span></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <p class="section-title">显示选项</p>
+
+      <label class="toggle-row" id="row-soft-cape">
+        <span>
+          同色柔光指针
+          <small>将系统箭头替换为与蝴蝶同色的柔和光点</small>
+        </span>
+        <input type="checkbox" id="in-soft-cape" checked />
+      </label>
+
+      <label class="toggle-row">
+        <span>
+          微光鳞粉
+          <small>飞行与点击时洒出细碎微光粒子</small>
+        </span>
+        <input type="checkbox" id="in-pollen" checked />
+      </label>
+
+      <label class="toggle-row">
+        <span>
+          暂停显示蝴蝶
+          <small>临时隐藏蝴蝶并恢复原生系统箭头</small>
+        </span>
+        <input type="checkbox" id="in-paused" />
+      </label>
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn" id="btn-folder">自定义蝴蝶目录…</button>
+      <button class="btn" id="btn-reload">重新扫描</button>
+      <button class="btn" id="btn-reset">恢复默认</button>
+    </div>
+  </div>
+
+  <script>
+    function emit(action, value) {
+      const payload = { action, value };
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.papillonSettings) {
+        window.webkit.messageHandlers.papillonSettings.postMessage(payload);
+      } else if (window.electronSettings && typeof window.electronSettings.send === 'function') {
+        window.electronSettings.send(payload);
+      }
+    }
+
+    const grid = document.getElementById('species-grid');
+    const inScale = document.getElementById('in-scale');
+    const outScale = document.getElementById('out-scale');
+    const inFollow = document.getElementById('in-follow');
+    const outFollow = document.getElementById('out-follow');
+    const inDot = document.getElementById('in-dot');
+    const outDot = document.getElementById('out-dot');
+    const inSoftCape = document.getElementById('in-soft-cape');
+    const rowSoftCape = document.getElementById('row-soft-cape');
+    const inPollen = document.getElementById('in-pollen');
+    const inPaused = document.getElementById('in-paused');
+
+    function formatFollow(v) {
+      if (v >= 2.85) return '紧跟无延迟';
+      if (v <= 0.55) return `${v.toFixed(1)}× 飘逸`;
+      return `${v.toFixed(1)}×`;
+    }
+
+    window.SettingsBridge = {
+      setState(st) {
+        if (st.accent) {
+          document.documentElement.style.setProperty('--accent', st.accent);
+        }
+        if (st.platform === 'windows') {
+          rowSoftCape.style.display = 'none';
+        }
+        if (Array.isArray(st.species)) {
+          grid.innerHTML = '';
+          for (const sp of st.species) {
+            const btn = document.createElement('button');
+            btn.className = 'sp-btn' + (sp.id === st.currentSpeciesId ? ' active' : '');
+            btn.innerHTML = `<span class="sp-dot" style="background:${sp.swatch || sp.accent || '#3464b8'}"></span><span>${sp.name}</span>`;
+            btn.addEventListener('click', () => emit('setSpecies', sp.id));
+            grid.appendChild(btn);
+          }
+        }
+        if (typeof st.scale === 'number') {
+          inScale.value = Math.round(st.scale * 100);
+          outScale.textContent = `${st.scale.toFixed(2)}×`;
+        }
+        if (typeof st.followSpeed === 'number') {
+          inFollow.value = Math.round(st.followSpeed * 100);
+          outFollow.textContent = formatFollow(st.followSpeed);
+        }
+        if (typeof st.dotScale === 'number') {
+          inDot.value = Math.round(st.dotScale * 100);
+          outDot.textContent = `${st.dotScale.toFixed(1)}×`;
+        }
+        if (typeof st.softCapeEnabled === 'boolean') {
+          inSoftCape.checked = st.softCapeEnabled;
+        }
+        if (typeof st.pollenEnabled === 'boolean') {
+          inPollen.checked = st.pollenEnabled;
+        }
+        if (typeof st.isPaused === 'boolean') {
+          inPaused.checked = st.isPaused;
+        }
+      }
+    };
+
+    inScale.addEventListener('input', () => {
+      const v = Number(inScale.value) / 100;
+      outScale.textContent = `${v.toFixed(2)}×`;
+      emit('setScale', v);
+    });
+    inFollow.addEventListener('input', () => {
+      const v = Number(inFollow.value) / 100;
+      outFollow.textContent = formatFollow(v);
+      emit('setFollowSpeed', v);
+    });
+    inDot.addEventListener('input', () => {
+      const v = Number(inDot.value) / 100;
+      outDot.textContent = `${v.toFixed(1)}×`;
+      emit('setDotScale', v);
+    });
+    inSoftCape.addEventListener('change', () => emit('setSoftCape', inSoftCape.checked));
+    inPollen.addEventListener('change', () => emit('setPollen', inPollen.checked));
+    inPaused.addEventListener('change', () => emit('setPaused', inPaused.checked));
+
+    document.getElementById('btn-folder').addEventListener('click', () => emit('openFolder', true));
+    document.getElementById('btn-reload').addEventListener('click', () => emit('reloadSpecies', true));
+    document.getElementById('btn-reset').addEventListener('click', () => emit('resetDefaults', true));
+  </script>
+</body>
+</html>
