@@ -1,16 +1,14 @@
 {
   "species": [
-    "morpho.json",
-    "swallowtail.json",
-    "luna.json",
-    "sakura.json",
-    "kallima.json",
+    "helena.json",
     "glasswing.json",
-    "obsidian.json",
-    "sasakia.json",
-    "lacewing.json",
+    "pireta.json",
+    "kallima.json",
     "sunset.json",
-    "bluebottle.json",
-    "apollo.json"
+    "luna.json",
+    "obsidian.json",
+    "golden-kaiser.json",
+    "lacewing.json",
+    "peacock.json"
   ]
 }

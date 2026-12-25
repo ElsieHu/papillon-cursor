@@ -8,7 +8,7 @@ let tray = null;
 let mouseTimer = null;
 
 let speciesList = [];
-let currentSpeciesId = 'morpho';
+let currentSpeciesId = 'helena';
 let currentScale = 1.05;
 let currentFollowSpeed = 1.0;
 let currentDotScale = 1.0;
@@ -81,8 +81,8 @@ function loadAllSpecies() {
   scan(getUserSpeciesDir());
 
   const preferred = [
-    'morpho', 'swallowtail', 'luna', 'sakura', 'kallima',
-    'glasswing', 'obsidian', 'sasakia', 'lacewing', 'sunset', 'bluebottle', 'apollo',
+    'helena', 'glasswing', 'pireta', 'kallima', 'sunset',
+    'luna', 'obsidian', 'golden-kaiser', 'lacewing', 'peacock',
   ];
   const all = [];
   for (const id of preferred) {
