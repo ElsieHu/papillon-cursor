@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./papillon-icon/papillon-icon.png" width="96" height="96" alt="Papillon Icon" style="border-radius: 22px;" />
+  <img src="./docs/logo-nobg.svg" width="108" height="106" alt="Papillon Logo" />
 </p>
 
 <h1 align="center">Papillon Cursor</h1>
