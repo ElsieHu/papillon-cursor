@@ -110,21 +110,44 @@ function buildStylePicker() {
 
 function buildFieldGuideList() {
   scrollBox.innerHTML = '';
-  for (const sp of SPECIES) {
-    const row = document.createElement('div');
-    row.className = 'field-row';
-    row.dataset.cursor = 'pointer';
-    row.innerHTML = `
-      <span class="field-dot" style="background:${sp.swatch || sp.accent}"></span>
-      <div class="field-info">
-        <strong>${sp.name}</strong>
-        <span>${sp.desc || sp.latin}</span>
-      </div>
-    `;
-    row.addEventListener('click', () => selectSpecies(sp.id));
-    scrollBox.appendChild(row);
+  // Render 3 identical copies for seamless infinite bidirectional looping!
+  for (let copy = 0; copy < 3; copy++) {
+    for (const sp of SPECIES) {
+      const row = document.createElement('div');
+      row.className = 'field-row';
+      row.dataset.cursor = 'pointer';
+      row.innerHTML = `
+        <span class="field-dot" style="background:${sp.swatch || sp.accent}"></span>
+        <div class="field-info">
+          <strong>${sp.name}</strong>
+          <span>${sp.desc || sp.latin}</span>
+        </div>
+      `;
+      row.addEventListener('click', () => selectSpecies(sp.id));
+      scrollBox.appendChild(row);
+    }
   }
+  requestAnimationFrame(() => {
+    const third = scrollBox.scrollHeight / 3;
+    if (third > 0) scrollBox.scrollTop = third;
+  });
 }
+
+let isWrappingScroll = false;
+scrollBox.addEventListener('scroll', () => {
+  if (isWrappingScroll) return;
+  const third = scrollBox.scrollHeight / 3;
+  if (third <= 0) return;
+  if (scrollBox.scrollTop < third * 0.35) {
+    isWrappingScroll = true;
+    scrollBox.scrollTop += third;
+    isWrappingScroll = false;
+  } else if (scrollBox.scrollTop > third * 1.65) {
+    isWrappingScroll = true;
+    scrollBox.scrollTop -= third;
+    isWrappingScroll = false;
+  }
+}, { passive: true });
 
 themeToggle.addEventListener('click', () => {
   isDark = !isDark;

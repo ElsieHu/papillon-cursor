@@ -287,6 +287,12 @@ ipcMain.on('papillon-settings', (_event, payload) => {
       evalJS(`window.PapillonBridge?.setPaused(${isPaused});`);
       rebuildTrayMenu();
       break;
+    case 'setLaunchAtLogin':
+      app.setLoginItemSettings({ openAtLogin: Boolean(value) });
+      break;
+    case 'checkUpdates':
+      shell.openExternal('https://github.com/ElsieHu/papillon-cursor/releases');
+      break;
     case 'openFolder':
       shell.openPath(getUserSpeciesDir());
       break;

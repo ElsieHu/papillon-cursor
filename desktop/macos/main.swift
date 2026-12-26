@@ -304,22 +304,41 @@ final class SystemCapeManager {
         return (out, size, hot)
     }
 
-    /// Restores genuine macOS cursors directly from immutable framework PDFs & crisp vector arrow.
+    /// Restores genuine macOS system cursors by removing all custom global registrations
+    /// from WindowServer (falling back to framework PDFs only if removal API is unavailable).
     func restoreDefaults() {
-        guard let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self),
-              let registerFn = loadSymbol("CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFn.self) else {
+        guard let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self) else {
             return
         }
         let cid = getMainConn()
 
+        if let removeFn = loadSymbol("CGSRemoveRegisteredCursor", as: CGSRemoveRegisteredCursorFn.self) {
+            for key in managedCursorKeys {
+                _ = key.withCString { cName in
+                    removeFn(cid, cName, true)
+                }
+            }
+            if let unregisterAll = loadSymbol("CoreCursorUnregisterAll", as: CoreCursorUnregisterAllFn.self) {
+                unregisterAll(cid)
+            }
+            if let setCursor = loadSymbol("CoreCursorSet", as: CoreCursorSetFn.self) {
+                _ = setCursor(cid, 0)
+            }
+            NSCursor.arrow.set()
+            isApplied = false
+            return
+        }
+
+        guard let registerFn = loadSymbol("CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFn.self) else {
+            return
+        }
+
         let arrow = makeClassicMacArrow()
-        let pointing = loadSystemPDFCursor(folder: "pointinghand") ?? arrow
-        // Note: Apple's `ibeamhorizontal` is the normal vertical I-beam for horizontal text!
-        // `ibeamvertical` is the rotated 90° horizontal I-beam for vertical CJK text!
+        let pointing = loadSystemPDFCursor(folder: "macos27/pointinghand") ?? loadSystemPDFCursor(folder: "pointinghand") ?? arrow
         let ibeam = loadSystemPDFCursor(folder: "ibeamhorizontal") ?? arrow
         let ibeamVertLayout = loadSystemPDFCursor(folder: "ibeamvertical") ?? ibeam
-        let closedHand = loadSystemPDFCursor(folder: "closedhand") ?? arrow
-        let openHand = loadSystemPDFCursor(folder: "openhand") ?? arrow
+        let closedHand = loadSystemPDFCursor(folder: "macos27/closedhand") ?? loadSystemPDFCursor(folder: "closedhand") ?? arrow
+        let openHand = loadSystemPDFCursor(folder: "macos27/openhand") ?? loadSystemPDFCursor(folder: "openhand") ?? arrow
 
         let defaults: [(String, ([CGImage], CGSize, CGPoint))] = [
             ("com.apple.coregraphics.Arrow", arrow),
@@ -467,6 +486,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         ensureUserSpeciesFolder()
         loadAllSpecies()
         setupOverlayWindow()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
+            self?.checkForUpdates(interactive: false)
+        }
         syncSoftCapeState()
         setupMenuBar()
         startEventTracking()
@@ -1045,6 +1067,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             "softCapeEnabled": softCapeEnabled,
             "pollenEnabled": pollenEnabled,
             "isPaused": isPaused,
+            "launchAtLogin": isLaunchAtLoginEnabled(),
+            "appVersion": currentAppVersion(),
         ]
         if let data = try? JSONSerialization.data(withJSONObject: payload),
            let json = String(data: data, encoding: .utf8) {
@@ -1130,6 +1154,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 updateStatusBarIcon()
                 rebuildMenu()
             }
+        case "setLaunchAtLogin":
+            if let v = body["value"] as? Bool {
+                setLaunchAtLogin(v)
+            }
+        case "checkUpdates":
+            checkForUpdates(interactive: true)
         case "openFolder":
             openSpeciesFolder()
         case "reloadSpecies":
@@ -1251,6 +1281,177 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let escaped = str.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
         return "\"\(escaped)\""
+    }
+
+    // MARK: - Launch at Login (macOS LaunchAgent)
+    private var launchAgentURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/com.papillon.cursor.plist")
+    }
+
+    private func isLaunchAtLoginEnabled() -> Bool {
+        FileManager.default.fileExists(atPath: launchAgentURL.path)
+    }
+
+    private func setLaunchAtLogin(_ enabled: Bool) {
+        let fm = FileManager.default
+        if enabled {
+            let dir = launchAgentURL.deletingLastPathComponent()
+            try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let appPath = Bundle.main.bundlePath
+            let plist: [String: Any] = [
+                "Label": "com.papillon.cursor",
+                "ProgramArguments": ["/usr/bin/open", "-a", appPath],
+                "RunAtLoad": true,
+                "KeepAlive": false,
+            ]
+            if let data = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) {
+                try? data.write(to: launchAgentURL)
+            }
+        } else {
+            try? fm.removeItem(at: launchAgentURL)
+        }
+    }
+
+    // MARK: - Check for Updates & One-Click Auto-Update (GitHub Releases)
+    private func currentAppVersion() -> String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.2.0"
+    }
+
+    private func isVersionNewer(_ remote: String, than local: String) -> Bool {
+        let rParts = remote.trimmingCharacters(in: CharacterSet(charactersIn: "vV ")).split(separator: ".").compactMap { Int($0) }
+        let lParts = local.trimmingCharacters(in: CharacterSet(charactersIn: "vV ")).split(separator: ".").compactMap { Int($0) }
+        let count = max(rParts.count, lParts.count)
+        for i in 0..<count {
+            let r = i < rParts.count ? rParts[i] : 0
+            let l = i < lParts.count ? lParts[i] : 0
+            if r != l { return r > l }
+        }
+        return false
+    }
+
+    private func checkForUpdates(interactive: Bool) {
+        guard let url = URL(string: "https://api.github.com/repos/ElsieHu/papillon-cursor/releases/latest") else { return }
+        var req = URLRequest(url: url)
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        req.setValue("Papillon-macOS/\(currentAppVersion())", forHTTPHeaderField: "User-Agent")
+        req.timeoutInterval = 10
+
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                guard err == nil,
+                      let data = data,
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let tag = json["tag_name"] as? String else {
+                    if interactive {
+                        let alert = NSAlert()
+                        alert.messageText = "暂时无法连接更新服务器"
+                        alert.informativeText = "请检查网络连接，或直接前往 GitHub Releases 页面查看最新版本。"
+                        alert.addButton(withTitle: "好")
+                        alert.addButton(withTitle: "打开 Releases 页面")
+                        NSApp.activate(ignoringOtherApps: true)
+                        if alert.runModal() == .alertSecondButtonReturn,
+                           let relURL = URL(string: "https://github.com/ElsieHu/papillon-cursor/releases") {
+                            NSWorkspace.shared.open(relURL)
+                        }
+                    }
+                    return
+                }
+
+                let localVer = self.currentAppVersion()
+                if !self.isVersionNewer(tag, than: localVer) {
+                    if interactive {
+                        let alert = NSAlert()
+                        alert.messageText = "已是最新版本"
+                        alert.informativeText = "当前版本 v\(localVer) 已是最新。"
+                        alert.addButton(withTitle: "好")
+                        NSApp.activate(ignoringOtherApps: true)
+                        alert.runModal()
+                    }
+                    return
+                }
+
+                let htmlUrl = (json["html_url"] as? String) ?? "https://github.com/ElsieHu/papillon-cursor/releases"
+                var macZipUrl: String? = nil
+                if let assets = json["assets"] as? [[String: Any]] {
+                    for a in assets {
+                        if let name = a["name"] as? String, name.lowercased().hasSuffix(".zip"),
+                           let dl = a["browser_download_url"] as? String {
+                            macZipUrl = dl
+                            break
+                        }
+                    }
+                }
+
+                let alert = NSAlert()
+                alert.messageText = "发现新版本 \(tag)"
+                alert.informativeText = "当前版本：v\(localVer)\n最新版本：\(tag)\n\n是否立即自动下载更新并重启 Papillon？"
+                if macZipUrl != nil {
+                    alert.addButton(withTitle: "自动更新并重启")
+                    alert.addButton(withTitle: "前往发布页")
+                    alert.addButton(withTitle: "稍后")
+                } else {
+                    alert.addButton(withTitle: "前往发布页")
+                    alert.addButton(withTitle: "稍后")
+                }
+                NSApp.activate(ignoringOtherApps: true)
+                let resp = alert.runModal()
+                if let dlStr = macZipUrl, resp == .alertFirstButtonReturn, let dlURL = URL(string: dlStr) {
+                    self.performAutoUpdate(from: dlURL)
+                } else if (macZipUrl != nil && resp == .alertSecondButtonReturn) || (macZipUrl == nil && resp == .alertFirstButtonReturn) {
+                    if let u = URL(string: htmlUrl) { NSWorkspace.shared.open(u) }
+                }
+            }
+        }.resume()
+    }
+
+    private func performAutoUpdate(from zipURL: URL) {
+        URLSession.shared.downloadTask(with: zipURL) { [weak self] tmpFile, _, err in
+            guard let self = self, err == nil, let tmpFile = tmpFile else {
+                DispatchQueue.main.async {
+                    let alert = NSAlert()
+                    alert.messageText = "下载更新失败"
+                    alert.informativeText = "请稍后重试或前往 GitHub Releases 手动下载。"
+                    alert.addButton(withTitle: "好")
+                    NSApp.activate(ignoringOtherApps: true)
+                    alert.runModal()
+                }
+                return
+            }
+
+            let stageDir = FileManager.default.temporaryDirectory.appendingPathComponent("papillon-update-\(UUID().uuidString)")
+            let zipCopy = stageDir.appendingPathComponent("Papillon-macOS.zip")
+            try? FileManager.default.createDirectory(at: stageDir, withIntermediateDirectories: true)
+            try? FileManager.default.copyItem(at: tmpFile, to: zipCopy)
+
+            let unzip = Process()
+            unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            unzip.arguments = ["-xk", zipCopy.path, stageDir.path]
+            try? unzip.run()
+            unzip.waitUntilExit()
+
+            let newApp = stageDir.appendingPathComponent("Papillon.app")
+            guard FileManager.default.fileExists(atPath: newApp.path) else { return }
+
+            let currentAppPath = Bundle.main.bundlePath
+            let pid = ProcessInfo.processInfo.processIdentifier
+            let script = """
+            while kill -0 \(pid) 2>/dev/null; do sleep 0.2; done
+            rm -rf "\(currentAppPath)"
+            mv "\(newApp.path)" "\(currentAppPath)"
+            rm -rf "\(stageDir.path)"
+            open "\(currentAppPath)"
+            """
+            DispatchQueue.main.async {
+                self.capeManager.restoreDefaults()
+                let helper = Process()
+                helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+                helper.arguments = ["-c", script]
+                try? helper.run()
+                NSApp.terminate(nil)
+            }
+        }.resume()
     }
 }
 

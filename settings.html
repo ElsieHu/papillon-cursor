@@ -308,7 +308,19 @@
     }
     .footer-actions {
       display: flex;
-      justify-content: flex-end;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .version-tag {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
     }
     .btn {
       appearance: none;
@@ -436,9 +448,21 @@
         </span>
         <input type="checkbox" id="in-paused" />
       </label>
+
+      <label class="toggle-row">
+        <span>
+          开机自动启动
+          <small>登录系统时自动在后台开启蝴蝶指针</small>
+        </span>
+        <input type="checkbox" id="in-launch-login" />
+      </label>
     </div>
 
     <div class="footer-actions">
+      <div class="footer-left">
+        <button class="btn" id="btn-check-update">检查更新</button>
+        <span class="version-tag" id="app-version">v1.2.0</span>
+      </div>
       <button class="btn" id="btn-reset">重置全部设置</button>
     </div>
   </div>
@@ -491,6 +515,9 @@
     const rowSoftCape = document.getElementById('row-soft-cape');
     const inPollen = document.getElementById('in-pollen');
     const inPaused = document.getElementById('in-paused');
+    const inLaunchLogin = document.getElementById('in-launch-login');
+    const appVersionEl = document.getElementById('app-version');
+    const btnCheckUpdate = document.getElementById('btn-check-update');
 
     const DEFAULTS = { scale: 105, follow: 100, dot: 100, ibeam: 100 };
 
@@ -635,6 +662,12 @@
         if (typeof st.isPaused === 'boolean') {
           inPaused.checked = st.isPaused;
         }
+        if (typeof st.launchAtLogin === 'boolean') {
+          inLaunchLogin.checked = st.launchAtLogin;
+        }
+        if (typeof st.appVersion === 'string' && st.appVersion) {
+          appVersionEl.textContent = `v${st.appVersion}`;
+        }
       }
     };
 
@@ -669,7 +702,12 @@
     inSoftCape.addEventListener('change', () => emit('setSoftCape', inSoftCape.checked));
     inPollen.addEventListener('change', () => emit('setPollen', inPollen.checked));
     inPaused.addEventListener('change', () => emit('setPaused', inPaused.checked));
-
+    inLaunchLogin.addEventListener('change', () => emit('setLaunchAtLogin', inLaunchLogin.checked));
+    btnCheckUpdate.addEventListener('click', () => {
+      btnCheckUpdate.textContent = '检查中…';
+      emit('checkUpdates', true);
+      setTimeout(() => { btnCheckUpdate.textContent = '检查更新'; }, 2400);
+    });
     document.getElementById('btn-reset').addEventListener('click', () => emit('resetDefaults', true));
 
     // Live 2.5D Preview Loop
