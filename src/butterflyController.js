@@ -188,6 +188,7 @@ export class ButterflyController {
   triggerClip(clipId, loop = false, maxDuration = 0) {
     this.activeClip = getClipById(clipId);
     this.clipTime = 0;
+    this.clipElapsed = 0;
     this.clipLoop = loop;
     this.clipMaxDuration = maxDuration;
     this.clipAnchorX = this.targetX;
@@ -332,8 +333,9 @@ export class ButterflyController {
     // Active one-shot or demo clip
     if (this.activeClip) {
       this.clipTime += clampedDt;
+      this.clipElapsed = (this.clipElapsed || 0) + clampedDt;
       const dur = this.activeClip.duration;
-      if (this.clipMaxDuration > 0 && this.clipTime >= this.clipMaxDuration) {
+      if (this.clipMaxDuration > 0 && this.clipElapsed >= this.clipMaxDuration) {
         this.activeClip = null;
       } else if (this.clipTime >= dur) {
         if (this.clipLoop) {

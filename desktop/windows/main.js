@@ -1,11 +1,13 @@
-const { app, BrowserWindow, Tray, Menu, screen, shell, nativeImage, protocol, ipcMain } = require('electron');
-const { execFile, execFileSync } = require('child_process');
+const { app, BrowserWindow, Tray, Menu, screen, shell, nativeImage, protocol, ipcMain, dialog } = require('electron');
+const { execFile, execFileSync, spawn } = require('child_process');
+const https = require('https');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
 
 let overlayWin = null;
 let settingsWin = null;
+let isQuitting = false;
 let tray = null;
 let mouseTimer = null;
 let cursorSyncTimer = null;
@@ -346,17 +348,20 @@ function pushStateToSettingsWindow() {
     .catch(() => {});
 }
 
-function openSettingsWindow() {
+function createSettingsWindow(showImmediately = false) {
   if (settingsWin && !settingsWin.isDestroyed()) {
-    settingsWin.show();
-    settingsWin.focus();
-    pushStateToSettingsWindow();
+    if (showImmediately) {
+      settingsWin.show();
+      settingsWin.focus();
+      pushStateToSettingsWindow();
+    }
     return;
   }
 
   settingsWin = new BrowserWindow({
     width: 446,
     height: 780,
+    show: false,
     resizable: true,
     minimizable: false,
     maximizable: false,
@@ -372,10 +377,188 @@ function openSettingsWindow() {
   settingsWin.loadURL('papillon://app/settings.html');
   settingsWin.webContents.on('did-finish-load', () => {
     pushStateToSettingsWindow();
+    if (showImmediately && settingsWin && !settingsWin.isDestroyed()) {
+      settingsWin.show();
+      settingsWin.focus();
+    }
+  });
+  // Keep settings window warm in background so reopening is instantaneous!
+  settingsWin.on('close', (e) => {
+    if (!isQuitting) {
+      e.preventDefault();
+      settingsWin.hide();
+    }
   });
   settingsWin.on('closed', () => {
     settingsWin = null;
   });
+}
+
+function openSettingsWindow() {
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    pushStateToSettingsWindow();
+    settingsWin.show();
+    settingsWin.focus();
+    return;
+  }
+  createSettingsWindow(true);
+}
+
+// ============================================================================
+// Windows In-App Auto-Updater (GitHub Releases -> Portable .exe Self-Replace)
+// ============================================================================
+function isVersionNewer(remote, local) {
+  const r = String(remote || '').replace(/^[vV\s]+/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const l = String(local || '').replace(/^[vV\s]+/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(r.length, l.length);
+  for (let i = 0; i < len; i++) {
+    const rv = r[i] || 0;
+    const lv = l[i] || 0;
+    if (rv !== lv) return rv > lv;
+  }
+  return false;
+}
+
+function httpsGetBuffer(urlStr, redirects = 5) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      urlStr,
+      { headers: { 'User-Agent': `Papillon-Windows/${app.getVersion() || '1.2.2'}`, Accept: 'application/vnd.github+json' } },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects > 0) {
+          res.resume();
+          resolve(httpsGetBuffer(res.headers.location, redirects - 1));
+          return;
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve(Buffer.concat(chunks)));
+        res.on('error', reject);
+      }
+    );
+    req.setTimeout(15000, () => { req.destroy(new Error('Timeout')); });
+    req.on('error', reject);
+  });
+}
+
+function downloadFileWithRedirects(urlStr, destPath, redirects = 5) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      urlStr,
+      { headers: { 'User-Agent': `Papillon-Windows/${app.getVersion() || '1.2.2'}` } },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects > 0) {
+          res.resume();
+          resolve(downloadFileWithRedirects(res.headers.location, destPath, redirects - 1));
+          return;
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        const file = fs.createWriteStream(destPath);
+        res.pipe(file);
+        file.on('finish', () => file.close(() => resolve(destPath)));
+        file.on('error', (err) => { try { fs.unlinkSync(destPath); } catch {} reject(err); });
+      }
+    );
+    req.setTimeout(120000, () => { req.destroy(new Error('Download timeout')); });
+    req.on('error', reject);
+  });
+}
+
+async function checkForUpdatesWindows(interactive = false) {
+  const localVer = app.getVersion() || '1.2.2';
+  let release = null;
+  try {
+    const raw = await httpsGetBuffer('https://api.github.com/repos/ElsieHu/papillon-cursor/releases/latest');
+    release = JSON.parse(raw.toString('utf8'));
+  } catch {
+    if (interactive) {
+      const res = await dialog.showMessageBox({
+        type: 'info',
+        title: '检查更新',
+        message: '暂时无法连接更新服务器',
+        detail: '请检查网络连接，或直接前往 GitHub Releases 页面查看最新版本。',
+        buttons: ['好', '打开 Releases 页面'],
+      });
+      if (res.response === 1) shell.openExternal('https://github.com/ElsieHu/papillon-cursor/releases');
+    }
+    return;
+  }
+
+  const tag = release.tag_name || '';
+  if (!isVersionNewer(tag, localVer)) {
+    if (interactive) {
+      await dialog.showMessageBox({
+        type: 'info',
+        title: '检查更新',
+        message: '已是最新版本',
+        detail: `当前版本 v${localVer} 已是最新。`,
+        buttons: ['好'],
+      });
+    }
+    return;
+  }
+
+  const htmlUrl = release.html_url || 'https://github.com/ElsieHu/papillon-cursor/releases';
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const winAsset = assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.exe'));
+
+  const buttons = winAsset ? ['自动更新并重启', '前往发布页', '稍后'] : ['前往发布页', '稍后'];
+  const res = await dialog.showMessageBox({
+    type: 'info',
+    title: `发现新版本 ${tag}`,
+    message: `发现新版本 ${tag}`,
+    detail: `当前版本：v${localVer}\n最新版本：${tag}\n\n是否立即自动下载更新并重启 Papillon？`,
+    buttons,
+    defaultId: 0,
+  });
+
+  if (winAsset && res.response === 0) {
+    const targetExe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+    const tmpExe = path.join(os.tmpdir(), `Papillon-update-${Date.now()}.exe`);
+    const batPath = path.join(os.tmpdir(), `papillon-updater-${Date.now()}.bat`);
+    try {
+      await downloadFileWithRedirects(winAsset.browser_download_url, tmpExe);
+      const bat = [
+        '@echo off',
+        'timeout /t 2 /nobreak >nul',
+        `:retry`,
+        `move /y "${tmpExe}" "${targetExe}" >nul 2>&1`,
+        'if errorlevel 1 (timeout /t 1 /nobreak >nul & goto retry)',
+        `start "" "${targetExe}"`,
+        `del "%~f0"`,
+      ].join('\r\n');
+      fs.writeFileSync(batPath, bat, 'utf8');
+      restoreWindowsCursors(true);
+      isQuitting = true;
+      const child = spawn('cmd.exe', ['/c', batPath], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+      child.unref();
+      app.quit();
+    } catch {
+      await dialog.showMessageBox({
+        type: 'error',
+        title: '自动更新失败',
+        message: '下载或替换更新包失败',
+        detail: '将为你打开发布页以便手动下载。',
+        buttons: ['好'],
+      });
+      shell.openExternal(htmlUrl);
+    }
+  } else if ((winAsset && res.response === 1) || (!winAsset && res.response === 0)) {
+    shell.openExternal(htmlUrl);
+  }
 }
 
 function createOverlayWindow() {
@@ -511,7 +694,7 @@ ipcMain.on('papillon-settings', (_event, payload) => {
       app.setLoginItemSettings({ openAtLogin: Boolean(value) });
       break;
     case 'checkUpdates':
-      shell.openExternal('https://github.com/ElsieHu/papillon-cursor/releases');
+      checkForUpdatesWindows(true);
       break;
     case 'openFolder':
       shell.openPath(getUserSpeciesDir());
@@ -575,9 +758,15 @@ app.whenReady().then(() => {
   tray.setToolTip('Papillon 优雅蝴蝶指针');
   tray.on('double-click', () => openSettingsWindow());
   rebuildTrayMenu();
+
+  // Pre-warm hidden settings window shortly after startup so opening preferences is instant!
+  setTimeout(() => createSettingsWindow(false), 600);
+  // Silently check for updates 5s after startup
+  setTimeout(() => checkForUpdatesWindows(false), 5000);
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
   if (mouseTimer) clearInterval(mouseTimer);
   restoreWindowsCursors(true);
 });
