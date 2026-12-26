@@ -973,3 +973,77 @@ html.hide-native-cursor * {
     grid-template-columns: 1fr;
   }
 }
+
+/* Refactored Minimal Play Studio */
+.download-link {
+  text-decoration: none;
+  color: var(--ink);
+}
+.download-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.play-stage {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 26px 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.selector-dock {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  box-shadow: var(--shadow);
+}
+.selector-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.selector-label {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  padding-top: 6px;
+  min-width: 30px;
+}
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.species-caption {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+  padding-left: 42px;
+}
+.center-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 92px;
+}
+.minimal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.state-chip {
+  font-size: 12px;
+  color: var(--ink-muted);
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}

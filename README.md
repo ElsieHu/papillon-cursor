@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="./docs/preview-v4.gif" alt="Papillon 五种蝴蝶实时扇翅预览" width="780" />
+  <img src="./docs/preview-species.gif" alt="Papillon 11 种蝴蝶实时扇翅预览" width="820" />
 </p>
 
 ---
@@ -44,6 +44,10 @@
 - **帝王蝶** (*Danaus plexippus*)：北美传奇迁徙蝶 · 跨越四千公里世代接力南飞越冬，警示色告诫天敌其含毒
 
 内置 **7 种实时重绘画风**：**`博物`、`水彩`、`水墨`、`油画`、`工笔`、`贴纸`、`科技`**。
+
+<p align="center">
+  <img src="./docs/preview-styles.gif" alt="Papillon 7 种实时重绘画风对比" width="820" />
+</p>
 
 支持独立 **偏好设置窗口**（带实时 2.5D 展翅/合翅预览），可自由调节**蝴蝶大小、跟随速度（支持紧跟无延迟）、光点大小（最高 5.0× 护眼清晰度）、输入状态竖线大小**与微光鳞粉，并支持直接输入数值与单项重置。
 
