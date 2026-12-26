@@ -9,9 +9,11 @@ let mouseTimer = null;
 
 let speciesList = [];
 let currentSpeciesId = 'helena';
+let currentArtStyle = 'natural';
 let currentScale = 1.05;
 let currentFollowSpeed = 1.0;
 let currentDotScale = 1.0;
+let currentIBeamScale = 1.0;
 let pollenEnabled = true;
 let isPaused = false;
 
@@ -36,9 +38,11 @@ function loadPrefs() {
   try {
     const raw = JSON.parse(fs.readFileSync(getPrefsPath(), 'utf8'));
     if (raw.species) currentSpeciesId = raw.species;
+    if (raw.artStyle) currentArtStyle = raw.artStyle;
     if (typeof raw.scale === 'number') currentScale = raw.scale;
     if (typeof raw.followSpeed === 'number') currentFollowSpeed = raw.followSpeed;
     if (typeof raw.dotScale === 'number') currentDotScale = raw.dotScale;
+    if (typeof raw.ibeamScale === 'number') currentIBeamScale = raw.ibeamScale;
     if (typeof raw.pollen === 'boolean') pollenEnabled = raw.pollen;
   } catch {
     // Use defaults
@@ -51,9 +55,11 @@ function savePrefs() {
       getPrefsPath(),
       JSON.stringify({
         species: currentSpeciesId,
+        artStyle: currentArtStyle,
         scale: currentScale,
         followSpeed: currentFollowSpeed,
         dotScale: currentDotScale,
+        ibeamScale: currentIBeamScale,
         pollen: pollenEnabled,
       }, null, 2)
     );
@@ -81,8 +87,8 @@ function loadAllSpecies() {
   scan(getUserSpeciesDir());
 
   const preferred = [
-    'helena', 'glasswing', 'pireta', 'kallima', 'sunset',
-    'luna', 'hecuba', 'birdwing', 'euploea', 'monarch',
+    'helena', 'glasswing', 'pireta', 'kallima', 'kallima_leaf', 'peacock',
+    'luna', 'hecuba', 'alexandrae', 'euploea', 'monarch',
   ];
   const all = [];
   for (const id of preferred) {
@@ -117,9 +123,11 @@ function pushStateToSettingsWindow() {
     accent: active ? active.accent : '#3464b8',
     speciesFull: speciesList,
     currentSpeciesId,
+    artStyle: currentArtStyle,
     scale: currentScale,
     followSpeed: currentFollowSpeed,
     dotScale: currentDotScale,
+    ibeamScale: currentIBeamScale,
     softCapeEnabled: false,
     pollenEnabled,
     isPaused,
@@ -138,9 +146,9 @@ function openSettingsWindow() {
   }
 
   settingsWin = new BrowserWindow({
-    width: 440,
-    height: 720,
-    resizable: false,
+    width: 446,
+    height: 780,
+    resizable: true,
     minimizable: false,
     maximizable: false,
     title: 'Papillon 偏好设置',
@@ -190,9 +198,11 @@ function createOverlayWindow() {
   overlayWin.loadURL('papillon://app/overlay.html');
   overlayWin.webContents.on('did-finish-load', () => {
     pushSpeciesToWeb();
+    evalJS(`window.PapillonBridge?.setArtStyle(${JSON.stringify(currentArtStyle)});`);
     evalJS(`window.PapillonBridge?.setScale(${currentScale});`);
     evalJS(`window.PapillonBridge?.setFollowSpeed(${currentFollowSpeed});`);
     evalJS(`window.PapillonBridge?.setDotScale(${currentDotScale});`);
+    evalJS(`window.PapillonBridge?.setIBeamScale(${currentIBeamScale});`);
     evalJS(`window.PapillonBridge?.setPollen(${pollenEnabled});`);
   });
 
@@ -242,6 +252,11 @@ ipcMain.on('papillon-settings', (_event, payload) => {
       rebuildTrayMenu();
       pushStateToSettingsWindow();
       break;
+    case 'setArtStyle':
+      currentArtStyle = String(value || 'natural');
+      evalJS(`window.PapillonBridge?.setArtStyle(${JSON.stringify(currentArtStyle)});`);
+      savePrefs();
+      break;
     case 'setScale':
       currentScale = Number(value) || 1.05;
       evalJS(`window.PapillonBridge?.setScale(${currentScale});`);
@@ -255,6 +270,11 @@ ipcMain.on('papillon-settings', (_event, payload) => {
     case 'setDotScale':
       currentDotScale = Number(value) || 1.0;
       evalJS(`window.PapillonBridge?.setDotScale(${currentDotScale});`);
+      savePrefs();
+      break;
+    case 'setIBeamScale':
+      currentIBeamScale = Number(value) || 1.0;
+      evalJS(`window.PapillonBridge?.setIBeamScale(${currentIBeamScale});`);
       savePrefs();
       break;
     case 'setPollen':
@@ -277,14 +297,18 @@ ipcMain.on('papillon-settings', (_event, payload) => {
       pushStateToSettingsWindow();
       break;
     case 'resetDefaults':
+      currentArtStyle = 'natural';
       currentScale = 1.05;
       currentFollowSpeed = 1.0;
       currentDotScale = 1.0;
+      currentIBeamScale = 1.0;
       pollenEnabled = true;
       isPaused = false;
+      evalJS(`window.PapillonBridge?.setArtStyle(${JSON.stringify(currentArtStyle)});`);
       evalJS(`window.PapillonBridge?.setScale(${currentScale});`);
       evalJS(`window.PapillonBridge?.setFollowSpeed(${currentFollowSpeed});`);
       evalJS(`window.PapillonBridge?.setDotScale(${currentDotScale});`);
+      evalJS(`window.PapillonBridge?.setIBeamScale(${currentIBeamScale});`);
       evalJS(`window.PapillonBridge?.setPollen(true);`);
       evalJS(`window.PapillonBridge?.setPaused(false);`);
       savePrefs();

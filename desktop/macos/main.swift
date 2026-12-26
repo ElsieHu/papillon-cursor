@@ -115,91 +115,97 @@ final class SystemCapeManager {
     }
 
     /// Dynamically renders & registers species-matched soft mist cursors into macOS WindowServer,
-    /// scaling smoothly with `dotScale` (0.7..2.2) for effortless visibility.
+    /// with independent scaling for `dotScale` (0.7..5.0) and `ibeamScale` (0.7..2.5).
     @discardableResult
-    func applySoftCursors(hexColor: String, dotScale: Double = 1.0) -> Bool {
+    func applySoftCursors(hexColor: String, dotScale: Double = 1.0, ibeamScale: Double = 1.0) -> Bool {
         guard let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self),
               let registerFn = loadSymbol("CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFn.self) else {
             return false
         }
 
-        let ds = max(0.7, min(2.2, dotScale))
-        let pts = max(24, Int(ceil(24.0 * ds)))
-        let ptsD = Double(pts)
+        let ds = max(0.7, min(5.0, dotScale))
+        let ibs = max(0.7, min(2.5, ibeamScale))
+        let dotPts = min(128, max(24, Int(ceil(24.0 * ds))))
+        let dotPtsD = Double(dotPts)
+        let ibPts = min(64, max(24, Int(ceil(24.0 * ibs))))
+        let ibPtsD = Double(ibPts)
         let (cr, cg, cb) = parseHexColor(hexColor)
 
-        let arrowImgs = makeRetinaPair(pts: pts) { x, y, s in
+        let arrowImgs = makeRetinaPair(pts: dotPts) { x, y, s in
             let cx = s * 0.5
-            let d = hypot(x - cx, y - cx) / (s / ptsD)
-            let rMax = 9.5 * ds
+            let d = hypot(x - cx, y - cx) / (s / dotPtsD)
+            let rMax = min(dotPtsD * 0.48, 9.5 * ds)
             if d >= rMax { return (0, 0, 0, 0) }
             let t = d / rMax
             var a = pow(1.0 - t, 2.25) * 0.85
-            if d < 3.2 * ds {
-                let u = d / (3.2 * ds)
+            let coreR = min(rMax * 0.4, 3.2 * ds)
+            if d < coreR {
+                let u = d / coreR
                 a = min(0.95, a + (1.0 - u * u) * 0.30)
             }
             return (cr, cg, cb, a)
         }
 
-        let pointingImgs = makeRetinaPair(pts: pts) { x, y, s in
+        let pointingImgs = makeRetinaPair(pts: dotPts) { x, y, s in
             let cx = s * 0.5
-            let d = hypot(x - cx, y - cx) / (s / ptsD)
-            let ringA = pow(max(0.0, 1.0 - abs(d - 7.2 * ds) / (1.5 * sqrt(ds))), 1.6) * 0.88
-            let auraA = pow(max(0.0, 1.0 - d / (11.2 * ds)), 2.6) * 0.24
-            let dotA  = pow(max(0.0, 1.0 - d / (2.7 * ds)), 1.8) * 0.85
+            let d = hypot(x - cx, y - cx) / (s / dotPtsD)
+            let ringR = min(dotPtsD * 0.36, 7.2 * ds)
+            let ringA = pow(max(0.0, 1.0 - abs(d - ringR) / (1.5 * sqrt(ds))), 1.6) * 0.88
+            let auraA = pow(max(0.0, 1.0 - d / min(dotPtsD * 0.49, 11.2 * ds)), 2.6) * 0.24
+            let dotA  = pow(max(0.0, 1.0 - d / min(dotPtsD * 0.2, 2.7 * ds)), 1.8) * 0.85
             let a = min(0.96, ringA + auraA + dotA)
             return a > 0.002 ? (cr, cg, cb, a) : (0, 0, 0, 0)
         }
 
-        let ibeamImgs = makeRetinaPair(pts: pts) { x, y, s in
+        let ibeamImgs = makeRetinaPair(pts: ibPts) { x, y, s in
             let cx = s * 0.5
-            let dx = abs(x - cx) / (s / ptsD)
-            let dy = abs(y - cx) / (s / ptsD)
-            let halfH = 9.2 * ds
-            let halfW = 1.2 * sqrt(ds)
+            let dx = abs(x - cx) / (s / ibPtsD)
+            let dy = abs(y - cx) / (s / ibPtsD)
+            let halfH = min(ibPtsD * 0.46, 9.2 * ibs)
+            let halfW = 1.2 * sqrt(ibs)
             if dy > halfH || dx > halfW * 2.0 { return (0, 0, 0, 0) }
             let hx = pow(max(0.0, 1.0 - dx / halfW), 1.5)
-            let vy = dy < (halfH - 2.6 * ds) ? 1.0 : max(0.0, (halfH - dy) / (2.6 * ds))
+            let vy = dy < (halfH - 2.6 * ibs) ? 1.0 : max(0.0, (halfH - dy) / (2.6 * ibs))
             return (cr, cg, cb, hx * vy * 0.94)
         }
 
-        let handImgs = makeRetinaPair(pts: pts) { x, y, s in
+        let handImgs = makeRetinaPair(pts: dotPts) { x, y, s in
             let cx = s * 0.5
-            let d = hypot(x - cx, y - cx) / (s / ptsD)
-            let rMax = 11.0 * ds
+            let d = hypot(x - cx, y - cx) / (s / dotPtsD)
+            let rMax = min(dotPtsD * 0.48, 11.0 * ds)
             if d >= rMax { return (0, 0, 0, 0) }
             let t = d / rMax
             var a = pow(1.0 - t, 2.15) * 0.88
-            if d < 3.6 * ds {
-                let u = d / (3.6 * ds)
+            let coreR = min(rMax * 0.4, 3.6 * ds)
+            if d < coreR {
+                let u = d / coreR
                 a = min(0.95, a + (1.0 - u * u) * 0.30)
             }
             return (cr, cg, cb, a)
         }
 
-        let mapping: [(String, [CGImage])] = [
-            ("com.apple.coregraphics.Arrow", arrowImgs),
-            ("com.apple.coregraphics.ArrowS", arrowImgs),
-            ("com.apple.coregraphics.PointingHand", pointingImgs),
-            ("com.apple.cursor.13", pointingImgs),
-            ("com.apple.coregraphics.IBeam", ibeamImgs),
-            ("com.apple.coregraphics.IBeamS", ibeamImgs),
-            ("com.apple.coregraphics.IBeamXOR", ibeamImgs),
-            ("com.apple.coregraphics.IBeamXORS", ibeamImgs),
-            ("com.apple.cursor.26", ibeamImgs),
-            ("com.apple.cursor.11", handImgs),
-            ("com.apple.cursor.12", handImgs),
+        let mapping: [(String, [CGImage], Int)] = [
+            ("com.apple.coregraphics.Arrow", arrowImgs, dotPts),
+            ("com.apple.coregraphics.ArrowS", arrowImgs, dotPts),
+            ("com.apple.coregraphics.PointingHand", pointingImgs, dotPts),
+            ("com.apple.cursor.13", pointingImgs, dotPts),
+            ("com.apple.coregraphics.IBeam", ibeamImgs, ibPts),
+            ("com.apple.coregraphics.IBeamS", ibeamImgs, ibPts),
+            ("com.apple.coregraphics.IBeamXOR", ibeamImgs, ibPts),
+            ("com.apple.coregraphics.IBeamXORS", ibeamImgs, ibPts),
+            ("com.apple.cursor.26", ibeamImgs, ibPts),
+            ("com.apple.cursor.11", handImgs, dotPts),
+            ("com.apple.cursor.12", handImgs, dotPts),
         ]
 
         let cid = getMainConn()
-        let size = CGSize(width: pts, height: pts)
-        let hot = CGPoint(x: ptsD * 0.5, y: ptsD * 0.5)
-        let bounds = CGRect(x: hot.x, y: hot.y, width: ptsD, height: ptsD)
-
         var okCount = 0
-        for (key, imgs) in mapping {
+        for (key, imgs, pts) in mapping {
             guard !imgs.isEmpty else { continue }
+            let pD = Double(pts)
+            let size = CGSize(width: pts, height: pts)
+            let hot = CGPoint(x: pD * 0.5, y: pD * 0.5)
+            let bounds = CGRect(x: hot.x, y: hot.y, width: pD, height: pD)
             var seed: Int32 = 0
             let err = key.withCString { cName in
                 registerFn(cid, cName, true, true, 1, imgs as CFArray, size, hot, &seed, bounds, 1.0, 0)
@@ -424,9 +430,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var webLoaded = false
     private var speciesList: [SpeciesMeta] = []
     private var currentSpeciesId = "helena"
+    private var currentArtStyle = "natural"
     private var currentScale: Double = 1.05
     private var currentFollowSpeed: Double = 1.0
     private var currentDotScale: Double = 1.0
+    private var currentIBeamScale: Double = 1.0
     private var pollenEnabled = true
     private var softCapeEnabled = true
     private var isPaused = false
@@ -451,6 +459,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let iconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let appIcon = NSImage(contentsOf: iconURL) {
+            NSApp.applicationIconImage = appIcon
+        }
         loadSavedPrefs()
         ensureUserSpeciesFolder()
         loadAllSpecies()
@@ -478,9 +490,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func loadSavedPrefs() {
         let d = UserDefaults.standard
         if let sp = d.string(forKey: "species") { currentSpeciesId = sp }
+        if let st = d.string(forKey: "artStyle") { currentArtStyle = st }
         if d.object(forKey: "scale") != nil { currentScale = d.double(forKey: "scale") }
         if d.object(forKey: "followSpeed") != nil { currentFollowSpeed = d.double(forKey: "followSpeed") }
         if d.object(forKey: "dotScale") != nil { currentDotScale = d.double(forKey: "dotScale") }
+        if d.object(forKey: "ibeamScale") != nil { currentIBeamScale = d.double(forKey: "ibeamScale") }
         if d.object(forKey: "pollen") != nil { pollenEnabled = d.bool(forKey: "pollen") }
         if d.object(forKey: "softCape") != nil { softCapeEnabled = d.bool(forKey: "softCape") }
     }
@@ -488,9 +502,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func savePrefs() {
         let d = UserDefaults.standard
         d.set(currentSpeciesId, forKey: "species")
+        d.set(currentArtStyle, forKey: "artStyle")
         d.set(currentScale, forKey: "scale")
         d.set(currentFollowSpeed, forKey: "followSpeed")
         d.set(currentDotScale, forKey: "dotScale")
+        d.set(currentIBeamScale, forKey: "ibeamScale")
         d.set(pollenEnabled, forKey: "pollen")
         d.set(softCapeEnabled, forKey: "softCape")
     }
@@ -505,7 +521,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func syncSoftCapeState() {
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale)
         } else {
             capeManager.restoreDefaults()
         }
@@ -545,11 +561,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
 
         scanFolder(bundledWebRoot.appendingPathComponent("species"))
-        scanFolder(userSpeciesDir)
 
         let preferred = [
-            "helena", "glasswing", "pireta", "kallima", "sunset",
-            "luna", "hecuba", "birdwing", "euploea", "monarch",
+            "helena", "glasswing", "pireta", "kallima", "kallima_leaf", "peacock",
+            "luna", "hecuba", "alexandrae", "euploea", "monarch",
         ]
         let sortedIds = preferred.filter { byId[$0] != nil } + orderedIds.filter { !preferred.contains($0) }
         speciesList = sortedIds.compactMap { byId[$0] }
@@ -584,6 +599,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let config = WKWebViewConfiguration()
         let handler = LocalAssetSchemeHandler(webRoot: bundledWebRoot)
         config.setURLSchemeHandler(handler, forURLScheme: "papillon")
+        config.userContentController.add(self, name: "papillonOverlayReady")
 
         webView = WKWebView(frame: overlayWindow.contentView!.bounds, configuration: config)
         webView.autoresizingMask = [.width, .height]
@@ -604,11 +620,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             return
         }
         webLoaded = true
+        syncOverlayBridgeState()
+    }
+
+    private func syncOverlayBridgeState() {
+        guard webLoaded else { return }
         pushSpeciesToWeb()
         evalJS("window.PapillonBridge?.setSpecies(\(jsString(currentSpeciesId)));")
+        evalJS("window.PapillonBridge?.setArtStyle(\(jsString(currentArtStyle)));")
         evalJS("window.PapillonBridge?.setScale(\(currentScale));")
         evalJS("window.PapillonBridge?.setFollowSpeed(\(currentFollowSpeed));")
         evalJS("window.PapillonBridge?.setDotScale(\(currentDotScale));")
+        evalJS("window.PapillonBridge?.setIBeamScale(\(currentIBeamScale));")
         evalJS("window.PapillonBridge?.setPollen(\(pollenEnabled ? "true" : "false"));")
         evalJS("window.PapillonBridge?.setMistDot(false);")
         syncAppearance()
@@ -659,8 +682,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         )
     }
 
-    /// Renders an elegant, crisp side-profile butterfly (inspired by papillon-icon) at 18×18pt,
-    /// dynamically tinted to match the active butterfly species' colors!
+    /// Renders an elegant, crisp side-profile butterfly at 18×18pt,
+    /// accurately reflecting each species (including translucent glass wings for Greta oto & Pireta,
+    /// and true folded autumn-leaf disguise with leaf midrib for Kallima inachus!).
     private func renderMenuBarButterflyIcon(species: [String: Any], dimmed: Bool) -> NSImage {
         let ptSize = NSSize(width: 18, height: 18)
         let img = NSImage(size: ptSize)
@@ -676,16 +700,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         ctx.translateBy(x: 0, y: 18)
         ctx.scaleBy(x: 1, y: -1)
 
+        let spId = (species["id"] as? String) ?? ""
         let dorsal = species["dorsal"] as? [String: Any]
         let cInner = parseColorHex(dorsal?["inner"] as? String, fallback: .systemBlue)
         let cMid   = parseColorHex(dorsal?["mid"] as? String, fallback: .systemBlue)
         let cBase  = parseColorHex(dorsal?["base"] as? String, fallback: .blue)
         let bodyDict = species["body"] as? [String: Any]
         let cBody  = parseColorHex(bodyDict?["thorax"] as? String, fallback: .labelColor)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
 
-        let hasTail = ["luna", "kallima", "sunset"].contains(species["id"] as? String ?? "")
+        let hasTail = ["luna", "kallima", "kallima_leaf"].contains(spId)
 
-        // 1. Back (far) wing silhouette — slightly tucked behind, deeper mid-base tone
+        // 1. Back (far) wing silhouette
         let backWing = CGMutablePath()
         backWing.move(to: CGPoint(x: 6.4, y: 10.6))
         backWing.addCurve(to: CGPoint(x: 7.4, y: 2.8), control1: CGPoint(x: 5.5, y: 6.6), control2: CGPoint(x: 5.8, y: 3.2))
@@ -699,11 +725,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
         backWing.closeSubpath()
 
-        ctx.setFillColor(cBase.withAlphaComponent(0.72).cgColor)
-        ctx.addPath(backWing)
-        ctx.fillPath()
-
-        // 2. Front (near) wing silhouette — sweeping luminous profile
+        // 2. Front (near) wing silhouette
         let frontWing = CGMutablePath()
         frontWing.move(to: CGPoint(x: 6.6, y: 11.0))
         frontWing.addCurve(to: CGPoint(x: 12.4, y: 3.1), control1: CGPoint(x: 7.4, y: 6.8), control2: CGPoint(x: 10.4, y: 2.8))
@@ -716,27 +738,214 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         frontWing.addCurve(to: CGPoint(x: 6.6, y: 11.0), control1: CGPoint(x: 10.0, y: 15.0), control2: CGPoint(x: 7.6, y: 13.6))
         frontWing.closeSubpath()
 
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let gradColors = [cInner.cgColor, cMid.cgColor] as CFArray
-        ctx.saveGState()
-        ctx.addPath(frontWing)
-        ctx.clip()
-        if let grad = CGGradient(colorsSpace: colorSpace, colors: gradColors, locations: [0, 1]) {
-            ctx.drawLinearGradient(
-                grad,
-                start: CGPoint(x: 6.5, y: 11.5),
-                end: CGPoint(x: 13.5, y: 3.2),
-                options: [.drawsAfterEndLocation]
-            )
-        }
-        ctx.restoreGState()
+        if spId == "glasswing" {
+            // Special case 2: 宽纹黑脉绡蝶 — crystal-clear glass pane + burnt-orange/espresso rim + white apex slash
+            ctx.setFillColor(NSColor(calibratedRed: 0.88, green: 0.96, blue: 1.0, alpha: 0.22).cgColor)
+            ctx.addPath(backWing); ctx.fillPath()
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.55, green: 0.24, blue: 0.08, alpha: 0.72).cgColor)
+            ctx.setLineWidth(0.9)
+            ctx.addPath(backWing); ctx.strokePath()
 
-        // Delicate wing rim so light species (like Luna/Sakura) stay crisp on light & dark menu bars
-        ctx.setStrokeColor(cBase.withAlphaComponent(0.55).cgColor)
-        ctx.setLineWidth(0.75)
-        ctx.setLineJoin(.round)
-        ctx.addPath(frontWing)
-        ctx.strokePath()
+            ctx.setFillColor(NSColor(calibratedRed: 0.92, green: 0.97, blue: 1.0, alpha: 0.26).cgColor)
+            ctx.addPath(frontWing); ctx.fillPath()
+
+            // Crisp dark-espresso + burnt-copper wing border
+            ctx.saveGState()
+            ctx.addPath(frontWing)
+            ctx.clip()
+            // White oblique slash near forewing tip
+            ctx.setStrokeColor(NSColor(calibratedWhite: 1.0, alpha: 0.92).cgColor)
+            ctx.setLineWidth(1.5)
+            ctx.setLineCap(.round)
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: 10.2, y: 4.4))
+            ctx.addLine(to: CGPoint(x: 12.4, y: 6.4))
+            ctx.strokePath()
+            // Burnt-orange hindwing rim accent
+            ctx.setFillColor(NSColor(calibratedRed: 0.78, green: 0.32, blue: 0.08, alpha: 0.85).cgColor)
+            ctx.fillEllipse(in: CGRect(x: 9.6, y: 11.6, width: 4.4, height: 3.4))
+            ctx.restoreGState()
+
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.26, green: 0.14, blue: 0.09, alpha: 0.92).cgColor)
+            ctx.setLineWidth(1.2)
+            ctx.setLineJoin(.round)
+            ctx.addPath(frontWing); ctx.strokePath()
+        } else if spId == "pireta" {
+            // Special case 3: 玫瑰粉透翅蝶 — translucent crystal upper wing + coral-rose glowing hindwing blush
+            ctx.setFillColor(NSColor(calibratedRed: 0.98, green: 0.93, blue: 0.95, alpha: 0.26).cgColor)
+            ctx.addPath(backWing); ctx.fillPath()
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.65, green: 0.45, blue: 0.52, alpha: 0.55).cgColor)
+            ctx.setLineWidth(0.75)
+            ctx.addPath(backWing); ctx.strokePath()
+
+            ctx.saveGState()
+            ctx.addPath(frontWing)
+            ctx.clip()
+            // Translucent glass upper + vibrant rose-pink lower blush
+            let piretaColors = [
+                NSColor(calibratedRed: 1.0, green: 0.97, blue: 0.98, alpha: 0.28).cgColor,
+                NSColor(calibratedRed: 0.96, green: 0.46, blue: 0.64, alpha: 0.68).cgColor,
+                NSColor(calibratedRed: 0.95, green: 0.28, blue: 0.49, alpha: 0.96).cgColor,
+            ] as CFArray
+            if let grad = CGGradient(colorsSpace: colorSpace, colors: piretaColors, locations: [0.0, 0.55, 1.0]) {
+                ctx.drawLinearGradient(
+                    grad,
+                    start: CGPoint(x: 11.8, y: 3.4),
+                    end: CGPoint(x: 11.2, y: 14.6),
+                    options: [.drawsAfterEndLocation]
+                )
+            }
+            // Tiny iconic dark eyespot with white pinpoint
+            ctx.setFillColor(NSColor(calibratedRed: 0.16, green: 0.08, blue: 0.12, alpha: 0.92).cgColor)
+            ctx.fillEllipse(in: CGRect(x: 10.6, y: 11.2, width: 1.9, height: 1.9))
+            ctx.setFillColor(NSColor.white.cgColor)
+            ctx.fillEllipse(in: CGRect(x: 11.2, y: 11.8, width: 0.7, height: 0.7))
+            ctx.restoreGState()
+
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.82, green: 0.36, blue: 0.52, alpha: 0.78).cgColor)
+            ctx.setLineWidth(0.85)
+            ctx.setLineJoin(.round)
+            ctx.addPath(frontWing); ctx.strokePath()
+        } else if spId == "peacock" {
+            // Special case 4: 孔雀蛱蝶 — velvety crimson wing + miniature jeweled blue peacock eye
+            ctx.setFillColor(NSColor(calibratedRed: 0.42, green: 0.14, blue: 0.10, alpha: 0.85).cgColor)
+            ctx.addPath(backWing); ctx.fillPath()
+
+            ctx.saveGState()
+            ctx.addPath(frontWing)
+            ctx.clip()
+            let peacockColors = [
+                NSColor(calibratedRed: 0.88, green: 0.24, blue: 0.11, alpha: 1.0).cgColor,
+                NSColor(calibratedRed: 0.68, green: 0.14, blue: 0.10, alpha: 1.0).cgColor,
+                NSColor(calibratedRed: 0.28, green: 0.20, blue: 0.15, alpha: 1.0).cgColor,
+            ] as CFArray
+            if let grad = CGGradient(colorsSpace: colorSpace, colors: peacockColors, locations: [0.0, 0.62, 1.0]) {
+                ctx.drawLinearGradient(
+                    grad,
+                    start: CGPoint(x: 7.0, y: 10.5),
+                    end: CGPoint(x: 13.5, y: 3.5),
+                    options: [.drawsAfterEndLocation]
+                )
+            }
+            // Iconic miniature peacock eye on forewing apex (cream halo -> dark ring -> sapphire blue)
+            ctx.setFillColor(NSColor(calibratedRed: 0.96, green: 0.87, blue: 0.58, alpha: 0.95).cgColor)
+            ctx.fillEllipse(in: CGRect(x: 9.2, y: 4.5, width: 3.6, height: 3.6))
+            ctx.setFillColor(NSColor(calibratedRed: 0.12, green: 0.10, blue: 0.16, alpha: 0.96).cgColor)
+            ctx.fillEllipse(in: CGRect(x: 9.8, y: 5.1, width: 2.4, height: 2.4))
+            ctx.setFillColor(NSColor(calibratedRed: 0.36, green: 0.66, blue: 1.0, alpha: 1.0).cgColor)
+            ctx.fillEllipse(in: CGRect(x: 10.3, y: 5.6, width: 1.4, height: 1.4))
+            ctx.restoreGState()
+
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.25, green: 0.16, blue: 0.12, alpha: 0.9).cgColor)
+            ctx.setLineWidth(0.7)
+            ctx.setLineJoin(.round)
+            ctx.addPath(frontWing); ctx.strokePath()
+        } else if spId == "kallima" || spId == "kallima_leaf" {
+            // 枯叶蝶 / 秋叶枯叶蝶: genuine two-wing side-profile butterfly with autumn-leaf venation!
+            if spId == "kallima" {
+                // Far wing peeks out with indigo-blue & marigold dorsal flash
+                ctx.saveGState()
+                ctx.addPath(backWing)
+                ctx.clip()
+                let dorsalPeek = [
+                    NSColor(calibratedRed: 0.14, green: 0.36, blue: 0.72, alpha: 0.92).cgColor,
+                    NSColor(calibratedRed: 0.96, green: 0.62, blue: 0.12, alpha: 0.95).cgColor,
+                ] as CFArray
+                if let g = CGGradient(colorsSpace: colorSpace, colors: dorsalPeek, locations: [0, 1]) {
+                    ctx.drawLinearGradient(g, start: CGPoint(x: 6.2, y: 10.5), end: CGPoint(x: 11.2, y: 3.4), options: [.drawsAfterEndLocation])
+                }
+                ctx.restoreGState()
+            } else {
+                ctx.setFillColor(NSColor(calibratedRed: 0.48, green: 0.31, blue: 0.16, alpha: 0.85).cgColor)
+                ctx.addPath(backWing); ctx.fillPath()
+            }
+
+            // Near wing: warm toasted autumn-leaf gradient + delicate leaf midrib
+            ctx.saveGState()
+            ctx.addPath(frontWing)
+            ctx.clip()
+            let leafGrad = [
+                NSColor(calibratedRed: 0.78, green: 0.58, blue: 0.34, alpha: 1.0).cgColor,
+                NSColor(calibratedRed: 0.58, green: 0.39, blue: 0.20, alpha: 1.0).cgColor,
+                NSColor(calibratedRed: 0.38, green: 0.24, blue: 0.11, alpha: 1.0).cgColor,
+            ] as CFArray
+            if let g = CGGradient(colorsSpace: colorSpace, colors: leafGrad, locations: [0, 0.55, 1]) {
+                ctx.drawLinearGradient(g, start: CGPoint(x: 6.8, y: 11.2), end: CGPoint(x: 13.4, y: 3.4), options: [.drawsAfterEndLocation])
+            }
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.24, green: 0.14, blue: 0.06, alpha: 0.85).cgColor)
+            ctx.setLineWidth(0.7)
+            ctx.setLineCap(.round)
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: 12.2, y: 3.8))
+            ctx.addQuadCurve(to: CGPoint(x: 14.0, y: 14.6), control: CGPoint(x: 9.8, y: 9.8))
+            ctx.strokePath()
+            ctx.restoreGState()
+
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.28, green: 0.17, blue: 0.08, alpha: 0.88).cgColor)
+            ctx.setLineWidth(0.68)
+            ctx.setLineJoin(.round)
+            ctx.addPath(frontWing); ctx.strokePath()
+        } else if spId == "alexandrae" {
+            // Special case 5: 亚历山大女王鸟翼蝶 — deep obsidian wing framed by luminous turquoise-cyan bands
+            ctx.setFillColor(NSColor(calibratedRed: 0.12, green: 0.36, blue: 0.38, alpha: 0.88).cgColor)
+            ctx.addPath(backWing); ctx.fillPath()
+
+            ctx.saveGState()
+            ctx.addPath(frontWing)
+            ctx.clip()
+            let alexColors = [
+                NSColor(calibratedRed: 0.48, green: 0.93, blue: 0.80, alpha: 1.0).cgColor,
+                NSColor(calibratedRed: 0.28, green: 0.78, blue: 0.88, alpha: 1.0).cgColor,
+                NSColor(calibratedRed: 0.08, green: 0.08, blue: 0.10, alpha: 1.0).cgColor,
+            ] as CFArray
+            if let grad = CGGradient(colorsSpace: colorSpace, colors: alexColors, locations: [0.0, 0.45, 1.0]) {
+                ctx.drawLinearGradient(
+                    grad,
+                    start: CGPoint(x: 11.8, y: 3.4),
+                    end: CGPoint(x: 7.6, y: 12.6),
+                    options: [.drawsAfterEndLocation]
+                )
+            }
+            // Bold dark velvet center streak
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.07, green: 0.06, blue: 0.08, alpha: 0.92).cgColor)
+            ctx.setLineWidth(1.8)
+            ctx.beginPath()
+            ctx.move(to: CGPoint(x: 7.4, y: 10.4))
+            ctx.addLine(to: CGPoint(x: 12.2, y: 6.2))
+            ctx.strokePath()
+            ctx.restoreGState()
+
+            ctx.setStrokeColor(NSColor(calibratedRed: 0.07, green: 0.06, blue: 0.09, alpha: 0.92).cgColor)
+            ctx.setLineWidth(0.75)
+            ctx.setLineJoin(.round)
+            ctx.addPath(frontWing); ctx.strokePath()
+        } else {
+            // Standard luminous species icon
+            ctx.setFillColor(cBase.withAlphaComponent(0.72).cgColor)
+            ctx.addPath(backWing)
+            ctx.fillPath()
+
+            let gradColors = [cInner.cgColor, cMid.cgColor] as CFArray
+            ctx.saveGState()
+            ctx.addPath(frontWing)
+            ctx.clip()
+            if let grad = CGGradient(colorsSpace: colorSpace, colors: gradColors, locations: [0, 1]) {
+                ctx.drawLinearGradient(
+                    grad,
+                    start: CGPoint(x: 6.5, y: 11.5),
+                    end: CGPoint(x: 13.5, y: 3.2),
+                    options: [.drawsAfterEndLocation]
+                )
+            }
+            ctx.restoreGState()
+
+            // Delicate wing rim so light species stay crisp on light & dark menu bars
+            ctx.setStrokeColor(cBase.withAlphaComponent(0.55).cgColor)
+            ctx.setLineWidth(0.75)
+            ctx.setLineJoin(.round)
+            ctx.addPath(frontWing)
+            ctx.strokePath()
+        }
 
         // 3. Slender tilted side-profile body & graceful antennae facing upper-left
         ctx.setStrokeColor(cBody.cgColor)
@@ -793,8 +1002,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
 
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 438, height: 730),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(x: 0, y: 0, width: 446, height: 820),
+            styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false
         )
@@ -828,9 +1037,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             "accent": currentAccentHex,
             "speciesFull": speciesList.map { $0.jsonObj },
             "currentSpeciesId": currentSpeciesId,
+            "artStyle": currentArtStyle,
             "scale": currentScale,
             "followSpeed": currentFollowSpeed,
             "dotScale": currentDotScale,
+            "ibeamScale": currentIBeamScale,
             "softCapeEnabled": softCapeEnabled,
             "pollenEnabled": pollenEnabled,
             "isPaused": isPaused,
@@ -842,13 +1053,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "papillonOverlayReady" {
+            webLoaded = true
+            syncOverlayBridgeState()
+            return
+        }
         guard let body = message.body as? [String: Any],
               let action = body["action"] as? String else { return }
 
         switch action {
+        case "settingsReady":
+            pushStateToSettingsWindow()
         case "setSpecies":
             if let id = body["value"] as? String {
                 applySpecies(id)
+            }
+        case "setArtStyle":
+            if let st = body["value"] as? String {
+                currentArtStyle = st
+                evalJS("window.PapillonBridge?.setArtStyle(\(jsString(st)));")
+                savePrefs()
             }
         case "setScale":
             if let v = body["value"] as? Double {
@@ -867,7 +1091,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 currentDotScale = v
                 evalJS("window.PapillonBridge?.setDotScale(\(v));")
                 savePrefs()
-                // Debounce hardware cursor re-registration slightly while dragging slider
+                dotUpdateWorkItem?.cancel()
+                let work = DispatchWorkItem { [weak self] in
+                    self?.syncSoftCapeState()
+                }
+                dotUpdateWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
+            }
+        case "setIBeamScale":
+            if let v = body["value"] as? Double {
+                currentIBeamScale = v
+                evalJS("window.PapillonBridge?.setIBeamScale(\(v));")
+                savePrefs()
                 dotUpdateWorkItem?.cancel()
                 let work = DispatchWorkItem { [weak self] in
                     self?.syncSoftCapeState()
@@ -900,15 +1135,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         case "reloadSpecies":
             reloadSpecies()
         case "resetDefaults":
+            currentArtStyle = "natural"
             currentScale = 1.05
             currentFollowSpeed = 1.0
             currentDotScale = 1.0
+            currentIBeamScale = 1.0
             pollenEnabled = true
             softCapeEnabled = true
             isPaused = false
+            evalJS("window.PapillonBridge?.setArtStyle(\(jsString(currentArtStyle)));")
             evalJS("window.PapillonBridge?.setScale(\(currentScale));")
             evalJS("window.PapillonBridge?.setFollowSpeed(\(currentFollowSpeed));")
             evalJS("window.PapillonBridge?.setDotScale(\(currentDotScale));")
+            evalJS("window.PapillonBridge?.setIBeamScale(\(currentIBeamScale));")
             evalJS("window.PapillonBridge?.setPollen(true);")
             evalJS("window.PapillonBridge?.setPaused(false);")
             syncSoftCapeState()
@@ -925,7 +1164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         currentSpeciesId = id
         evalJS("window.PapillonBridge?.setSpecies(\(jsString(id)));")
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale)
         }
         savePrefs()
         updateStatusBarIcon()
@@ -956,7 +1195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         pushSpeciesToWeb()
         evalJS("window.PapillonBridge?.setSpecies(\(jsString(currentSpeciesId)));")
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale)
         }
         updateStatusBarIcon()
         rebuildMenu()

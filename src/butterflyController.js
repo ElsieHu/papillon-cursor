@@ -58,6 +58,8 @@ export class ButterflyController {
     this.hoverContext = 'default'; // 'default' | 'pointer' | 'text' | 'perch'
     this.glideTimer = 0;
     this.recentSpeed = 0;
+    this.artStyle = 'natural';
+    this.ibeamScale = 1.0;
 
     // Scroll & typing reactive timers
     this.scrollDir = 0;
@@ -575,6 +577,7 @@ export class ButterflyController {
       showRig: this.showRig,
       showHotspot: false,
       isDark,
+      artStyle: this.artStyle,
     });
 
     // 3. Zero-latency precision starlight anchor on top so it's always crystal clear

@@ -9,8 +9,9 @@
       --bg: #f6f4ef;
       --card: #fffefa;
       --stage: #f0ede5;
-      --border: rgba(30, 26, 22, 0.1);
-      --border-strong: rgba(30, 26, 22, 0.22);
+      --border: rgba(30, 26, 22, 0.07);
+      --border-strong: rgba(30, 26, 22, 0.16);
+      --track: rgba(30, 26, 22, 0.11);
       --ink: #1d1b18;
       --muted: #6c665e;
       --accent: #3464b8;
@@ -18,11 +19,12 @@
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #16181f;
-        --card: #1f232e;
-        --stage: #151821;
-        --border: rgba(238, 242, 255, 0.1);
-        --border-strong: rgba(238, 242, 255, 0.22);
+        --bg: #15171e;
+        --card: #1d202b;
+        --stage: #141720;
+        --border: rgba(238, 242, 255, 0.07);
+        --border-strong: rgba(238, 242, 255, 0.16);
+        --track: rgba(238, 242, 255, 0.12);
         --ink: #f2f0ea;
         --muted: #989da8;
         --accent: #6ea8ff;
@@ -166,7 +168,7 @@
     .slider-item {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 5px;
     }
     .slider-head {
       display: flex;
@@ -174,22 +176,118 @@
       align-items: center;
       font-size: 12.5px;
     }
-    .slider-head output {
+    .slider-val-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .num-pill {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1px 5px;
+      transition: border-color 0.15s ease;
+    }
+    .num-pill:focus-within {
+      border-color: var(--accent);
+    }
+    .num-input {
+      width: 40px;
+      border: none;
+      background: transparent;
+      color: var(--ink);
       font-size: 11.5px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: right;
+      outline: none;
+      padding: 1px 0;
+      -moz-appearance: textfield;
+    }
+    .num-input::-webkit-inner-spin-button,
+    .num-input::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .num-unit {
+      font-size: 11px;
       color: var(--muted);
+      margin-left: 1px;
+      pointer-events: none;
+    }
+    .reset-mini {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      opacity: 0.26;
+      transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    }
+    .reset-mini.dirty {
+      opacity: 0.85;
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .reset-mini:hover {
+      opacity: 1;
+      background: var(--accent-soft);
+      color: var(--accent);
+      transform: rotate(-28deg);
     }
     .slider-sub {
       display: flex;
       justify-content: space-between;
       font-size: 10.5px;
       color: var(--muted);
-      margin-top: -2px;
+      margin-top: -1px;
+      opacity: 0.85;
     }
+    /* Sleek, borderless macOS-inspired range slider */
     input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
       width: 100%;
-      accent-color: var(--accent);
-      margin: 2px 0;
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--accent) 0%,
+        var(--accent) var(--pct, 50%),
+        var(--track) var(--pct, 50%),
+        var(--track) 100%
+      );
+      outline: none;
+      border: none;
+      margin: 5px 0;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: none;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+    }
+    input[type="range"]:active::-webkit-slider-thumb {
+      transform: scale(1.12);
     }
     .toggle-row {
       display: flex;
@@ -210,17 +308,16 @@
     }
     .footer-actions {
       display: flex;
-      gap: 8px;
+      justify-content: flex-end;
     }
     .btn {
-      flex: 1;
       appearance: none;
       border: 1px solid var(--border);
       background: var(--card);
-      color: var(--ink);
+      color: var(--muted);
       border-radius: 9px;
-      padding: 7px 10px;
-      font-size: 12px;
+      padding: 6px 14px;
+      font-size: 11.5px;
       font-weight: 500;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -236,7 +333,7 @@
     <!-- 1. Butterfly Picker with Live 2.5D Animated Preview -->
     <div class="section">
       <div class="section-head">
-        <p class="section-title">蝴蝶品种与实时预览</p>
+        <p class="section-title">品种</p>
       </div>
 
       <div class="preview-stage">
@@ -252,6 +349,11 @@
       </div>
 
       <div class="species-grid" id="species-grid"></div>
+
+      <div class="section-head" style="margin-top: 2px;">
+        <p class="section-title">画风风格</p>
+      </div>
+      <div class="species-grid" id="style-grid"></div>
     </div>
 
     <!-- 2. Sliders -->
@@ -261,27 +363,49 @@
       <div class="slider-item">
         <div class="slider-head">
           <span>蝴蝶大小</span>
-          <output id="out-scale">1.05×</output>
+          <span class="slider-val-wrap">
+            <span class="num-pill"><input type="number" class="num-input" id="num-scale" min="0.65" max="1.80" step="0.05" value="1.05" /><span class="num-unit">×</span></span>
+            <button class="reset-mini" id="reset-scale" title="重置为默认 (1.05×)">↺</button>
+          </span>
         </div>
         <input type="range" id="in-scale" min="65" max="180" value="105" />
+        <div class="slider-sub"><span>小巧 (0.65×)</span><span>大号 (1.80×)</span></div>
       </div>
 
       <div class="slider-item">
         <div class="slider-head">
           <span>蝴蝶跟随速度</span>
-          <output id="out-follow">1.0×</output>
+          <span class="slider-val-wrap">
+            <span class="num-pill"><input type="number" class="num-input" id="num-follow" min="0.4" max="3.0" step="0.1" value="1.0" /><span class="num-unit">×</span></span>
+            <button class="reset-mini" id="reset-follow" title="重置为默认 (1.0×)">↺</button>
+          </span>
         </div>
         <input type="range" id="in-follow" min="40" max="300" value="100" />
-        <div class="slider-sub"><span>悠闲飘逸</span><span>标准灵动</span><span>紧跟无延迟</span></div>
+        <div class="slider-sub"><span>悠闲飘逸</span><span>紧跟无延迟</span></div>
       </div>
 
       <div class="slider-item">
         <div class="slider-head">
           <span>光点大小（护眼清晰度）</span>
-          <output id="out-dot">1.0×</output>
+          <span class="slider-val-wrap">
+            <span class="num-pill"><input type="number" class="num-input" id="num-dot" min="0.7" max="5.0" step="0.1" value="1.0" /><span class="num-unit">×</span></span>
+            <button class="reset-mini" id="reset-dot" title="重置为默认 (1.0×)">↺</button>
+          </span>
         </div>
-        <input type="range" id="in-dot" min="70" max="220" value="100" />
-        <div class="slider-sub"><span>小巧精致</span><span>标准</span><span>清晰大光点</span></div>
+        <input type="range" id="in-dot" min="70" max="500" value="100" />
+        <div class="slider-sub"><span>精致 (0.7×)</span><span>超大清晰 (5.0×)</span></div>
+      </div>
+
+      <div class="slider-item" id="row-ibeam-scale">
+        <div class="slider-head">
+          <span>输入状态竖线大小</span>
+          <span class="slider-val-wrap">
+            <span class="num-pill"><input type="number" class="num-input" id="num-ibeam" min="0.7" max="2.5" step="0.1" value="1.0" /><span class="num-unit">×</span></span>
+            <button class="reset-mini" id="reset-ibeam" title="重置为默认 (1.0×)">↺</button>
+          </span>
+        </div>
+        <input type="range" id="in-ibeam" min="70" max="250" value="100" />
+        <div class="slider-sub"><span>纤细 (0.7×)</span><span>醒目 (2.5×)</span></div>
       </div>
     </div>
 
@@ -315,9 +439,7 @@
     </div>
 
     <div class="footer-actions">
-      <button class="btn" id="btn-folder">自定义蝴蝶目录…</button>
-      <button class="btn" id="btn-reload">重新扫描</button>
-      <button class="btn" id="btn-reset">恢复默认</button>
+      <button class="btn" id="btn-reset">重置全部设置</button>
     </div>
   </div>
 
@@ -340,20 +462,53 @@
     const previewDesc = document.getElementById('preview-desc');
     const poseSwitch = document.getElementById('pose-switch');
     const grid = document.getElementById('species-grid');
+    const styleGrid = document.getElementById('style-grid');
+
+    const ART_STYLES = [
+      { id: 'natural',    label: '博物' },
+      { id: 'watercolor', label: '水彩' },
+      { id: 'sumie',      label: '水墨' },
+      { id: 'oil',        label: '油画' },
+      { id: 'shangmei',   label: '工笔' },
+      { id: 'sticker',    label: '贴纸' },
+      { id: 'hologram',   label: '科技' },
+    ];
 
     const inScale = document.getElementById('in-scale');
-    const outScale = document.getElementById('out-scale');
+    const numScale = document.getElementById('num-scale');
+    const resetScaleBtn = document.getElementById('reset-scale');
     const inFollow = document.getElementById('in-follow');
-    const outFollow = document.getElementById('out-follow');
+    const numFollow = document.getElementById('num-follow');
+    const resetFollowBtn = document.getElementById('reset-follow');
     const inDot = document.getElementById('in-dot');
-    const outDot = document.getElementById('out-dot');
+    const numDot = document.getElementById('num-dot');
+    const resetDotBtn = document.getElementById('reset-dot');
+    const inIBeam = document.getElementById('in-ibeam');
+    const numIBeam = document.getElementById('num-ibeam');
+    const resetIBeamBtn = document.getElementById('reset-ibeam');
+    const rowIBeamScale = document.getElementById('row-ibeam-scale');
     const inSoftCape = document.getElementById('in-soft-cape');
     const rowSoftCape = document.getElementById('row-soft-cape');
     const inPollen = document.getElementById('in-pollen');
     const inPaused = document.getElementById('in-paused');
 
+    const DEFAULTS = { scale: 105, follow: 100, dot: 100, ibeam: 100 };
+
+    function syncSliderVisual(inputEl, resetBtn, defaultInt) {
+      const min = Number(inputEl.min);
+      const max = Number(inputEl.max);
+      const val = Number(inputEl.value);
+      const pct = ((val - min) / (max - min)) * 100;
+      inputEl.style.setProperty('--pct', `${pct.toFixed(1)}%`);
+      if (resetBtn) {
+        resetBtn.classList.toggle('dirty', Math.abs(val - defaultInt) >= 1);
+      }
+    }
+
     let selectedId = SPECIES[0].id;
     let hoveredId = null;
+    let selectedStyle = 'natural';
+    let hoveredStyle = null;
     let previewPoseId = 'cruise';
     let previewTime = 0;
 
@@ -401,6 +556,24 @@
       }
     }
 
+    function renderStyleGrid() {
+      styleGrid.innerHTML = '';
+      for (const st of ART_STYLES) {
+        const btn = document.createElement('button');
+        btn.className = 'sp-btn' + (st.id === selectedStyle ? ' active' : '');
+        btn.textContent = st.label;
+        btn.addEventListener('pointerenter', () => { hoveredStyle = st.id; });
+        btn.addEventListener('pointerleave', () => { hoveredStyle = null; });
+        btn.addEventListener('click', () => {
+          selectedStyle = st.id;
+          hoveredStyle = null;
+          renderStyleGrid();
+          emit('setArtStyle', st.id);
+        });
+        styleGrid.appendChild(btn);
+      }
+    }
+
     poseSwitch.querySelectorAll('button').forEach((btn) => {
       btn.addEventListener('click', () => {
         previewPoseId = btn.dataset.pose;
@@ -418,6 +591,7 @@
       setState(st) {
         if (st.platform === 'windows') {
           rowSoftCape.style.display = 'none';
+          rowIBeamScale.style.display = 'none';
         }
         if (Array.isArray(st.speciesFull) && st.speciesFull.length > 0) {
           registerSpeciesList(st.speciesFull);
@@ -425,20 +599,32 @@
         if (st.currentSpeciesId) {
           selectedId = st.currentSpeciesId;
         }
+        if (st.artStyle) {
+          selectedStyle = st.artStyle;
+        }
         renderGrid();
+        renderStyleGrid();
         updatePreviewLabels();
 
         if (typeof st.scale === 'number') {
           inScale.value = Math.round(st.scale * 100);
-          outScale.textContent = `${st.scale.toFixed(2)}×`;
+          numScale.value = st.scale.toFixed(2);
+          syncSliderVisual(inScale, resetScaleBtn, DEFAULTS.scale);
         }
         if (typeof st.followSpeed === 'number') {
           inFollow.value = Math.round(st.followSpeed * 100);
-          outFollow.textContent = formatFollow(st.followSpeed);
+          numFollow.value = st.followSpeed.toFixed(1);
+          syncSliderVisual(inFollow, resetFollowBtn, DEFAULTS.follow);
         }
         if (typeof st.dotScale === 'number') {
           inDot.value = Math.round(st.dotScale * 100);
-          outDot.textContent = `${st.dotScale.toFixed(1)}×`;
+          numDot.value = st.dotScale.toFixed(1);
+          syncSliderVisual(inDot, resetDotBtn, DEFAULTS.dot);
+        }
+        if (typeof st.ibeamScale === 'number') {
+          inIBeam.value = Math.round(st.ibeamScale * 100);
+          numIBeam.value = st.ibeamScale.toFixed(1);
+          syncSliderVisual(inIBeam, resetIBeamBtn, DEFAULTS.ibeam);
         }
         if (typeof st.softCapeEnabled === 'boolean') {
           inSoftCape.checked = st.softCapeEnabled;
@@ -452,27 +638,38 @@
       }
     };
 
-    inScale.addEventListener('input', () => {
-      const v = Number(inScale.value) / 100;
-      outScale.textContent = `${v.toFixed(2)}×`;
-      emit('setScale', v);
-    });
-    inFollow.addEventListener('input', () => {
-      const v = Number(inFollow.value) / 100;
-      outFollow.textContent = formatFollow(v);
-      emit('setFollowSpeed', v);
-    });
-    inDot.addEventListener('input', () => {
-      const v = Number(inDot.value) / 100;
-      outDot.textContent = `${v.toFixed(1)}×`;
-      emit('setDotScale', v);
-    });
+    function bindSliderControl(rangeEl, numEl, resetBtn, defaultInt, decimals, actionName) {
+      const minV = Number(rangeEl.min) / 100;
+      const maxV = Number(rangeEl.max) / 100;
+
+      function applyVal(v, shouldEmit = true) {
+        const clamped = Math.max(minV, Math.min(maxV, v));
+        rangeEl.value = Math.round(clamped * 100);
+        numEl.value = clamped.toFixed(decimals);
+        syncSliderVisual(rangeEl, resetBtn, defaultInt);
+        if (shouldEmit) emit(actionName, clamped);
+      }
+
+      rangeEl.addEventListener('input', () => applyVal(Number(rangeEl.value) / 100, true));
+      numEl.addEventListener('change', () => {
+        const parsed = parseFloat(numEl.value);
+        applyVal(Number.isFinite(parsed) ? parsed : defaultInt / 100, true);
+      });
+      numEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { numEl.blur(); }
+      });
+      resetBtn.addEventListener('click', () => applyVal(defaultInt / 100, true));
+      syncSliderVisual(rangeEl, resetBtn, defaultInt);
+    }
+
+    bindSliderControl(inScale,  numScale,  resetScaleBtn,  DEFAULTS.scale,  2, 'setScale');
+    bindSliderControl(inFollow, numFollow, resetFollowBtn, DEFAULTS.follow, 1, 'setFollowSpeed');
+    bindSliderControl(inDot,    numDot,    resetDotBtn,    DEFAULTS.dot,    1, 'setDotScale');
+    bindSliderControl(inIBeam,  numIBeam,  resetIBeamBtn,  DEFAULTS.ibeam,  1, 'setIBeamScale');
     inSoftCape.addEventListener('change', () => emit('setSoftCape', inSoftCape.checked));
     inPollen.addEventListener('change', () => emit('setPollen', inPollen.checked));
     inPaused.addEventListener('change', () => emit('setPaused', inPaused.checked));
 
-    document.getElementById('btn-folder').addEventListener('click', () => emit('openFolder', true));
-    document.getElementById('btn-reload').addEventListener('click', () => emit('reloadSpecies', true));
     document.getElementById('btn-reset').addEventListener('click', () => emit('resetDefaults', true));
 
     // Live 2.5D Preview Loop
@@ -504,13 +701,16 @@
         showRig: false,
         showHotspot: false,
         isDark: darkMq.matches,
+        artStyle: hoveredStyle || selectedStyle,
       });
 
       requestAnimationFrame(tick);
     }
 
     renderGrid();
+    renderStyleGrid();
     updatePreviewLabels();
+    emit('settingsReady', true);
     requestAnimationFrame(tick);
   </script>
 </body>
