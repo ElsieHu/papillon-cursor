@@ -1316,8 +1316,8 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale, artSty
       : palette.borderBand;
   if (activeBorderBand) {
     ctx.strokeStyle = activeBorderBand;
-    ctx.lineWidth = Math.max(1.5, (species.dorsal.borderWidth || 2.4) * scale * 1.45);
-    ctx.globalAlpha = w.isDorsal ? 0.88 : 0.7;
+    ctx.lineWidth = Math.max(1.0, (species.dorsal.borderWidth || 2.0) * scale * 0.95);
+    ctx.globalAlpha = w.isDorsal ? 0.84 : 0.68;
     ctx.stroke(wingPath);
   }
 
@@ -1434,10 +1434,10 @@ function drawSingleWing(ctx, w, tpl, species, proj, pose, physics, scale, artSty
 
   ctx.restore(); // end clip
 
-  // Crisp botanical hairline outer rim
-  ctx.globalAlpha = 0.85;
+  // Delicate botanical hairline outer rim
+  ctx.globalAlpha = 0.62;
   ctx.strokeStyle = palette.edge;
-  ctx.lineWidth = Math.max(0.7, 1.05 * scale * 0.72);
+  ctx.lineWidth = Math.max(0.45, 0.62 * scale * 0.68);
   ctx.lineJoin = 'round';
   ctx.stroke(wingPath);
 
