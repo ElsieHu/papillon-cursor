@@ -1500,3 +1500,207 @@ html.hide-native-cursor * {
 .sleek-range::-webkit-slider-thumb:hover {
   transform: scale(1.1);
 }
+
+/* Refined Playful Micro-Toys v2 (Blooming Buds, Zero-Flicker Scroll, Sprouting Pot, Flower Tea) */
+.card-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.mini-reset-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--ink-muted);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  cursor: inherit;
+  transition: all 0.15s ease;
+}
+.mini-reset-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 1. Blooming Flower Buds */
+.bloom-bud {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  cursor: inherit;
+}
+.bloom-bud .petals {
+  transform-origin: 18px 18px;
+  transform: scale(0.12) rotate(-28deg);
+  opacity: 0;
+  transition: transform 0.42s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.3s ease;
+}
+.bloom-bud .bud-core {
+  transform-origin: 18px 18px;
+  opacity: 0.45;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+.bloom-bud:hover .bud-core {
+  transform: scale(1.28);
+  opacity: 0.85;
+}
+.bloom-bud.bloomed .petals {
+  transform: scale(1) rotate(0deg);
+  opacity: 1;
+}
+.bloom-bud.bloomed .bud-core {
+  transform: scale(1.05);
+  opacity: 0.95;
+}
+
+/* 3. Zero-Flicker Scroll Container with Static Fade Overlays */
+.scroll-fill-body {
+  position: relative;
+  overflow: hidden;
+}
+.scroll-fill-body::before,
+.scroll-fill-body::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22px;
+  pointer-events: none;
+  z-index: 2;
+}
+.scroll-fill-body::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--surface-solid), transparent);
+}
+.scroll-fill-body::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--surface-solid), transparent);
+}
+.field-scroll {
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  will-change: scroll-position;
+}
+
+/* 4. Drag Seed -> Sprouting Flower Pot */
+.hidden-token {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.75) !important;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.pot-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 112px;
+  height: 102px;
+  border-radius: 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink-muted) 38%, transparent);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.pot-slot.over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.pot-slot.planted {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.sprout-plant {
+  transform-origin: 40px 50px;
+  transform: scaleY(0.05);
+  opacity: 0;
+  transition: transform 0.65s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.35s ease;
+}
+.pot-slot.planted .sprout-plant {
+  transform: scaleY(1);
+  opacity: 1;
+}
+.pot-label {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.pot-slot.planted .pot-label {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* 5. Branch Pulse */
+.branch-pulse {
+  transform-origin: 156px 44px;
+  animation: perchPulse 2.8s ease-in-out infinite;
+}
+
+/* 6. Flower Tea Steeping */
+.tea-stage-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  color: var(--ink);
+  cursor: inherit;
+  transition: background 0.18s ease;
+}
+.tea-stage-btn:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.tea-label {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.tea-stage-btn:hover .tea-label,
+.tea-stage-btn.steeping .tea-label,
+.tea-stage-btn.brewed .tea-label {
+  color: var(--accent);
+}
+.tea-liquid {
+  transform-origin: 46px 68px;
+  transform: scaleY(0.18);
+  opacity: 0.14;
+  transition: transform 2.8s ease-out, opacity 2.8s ease-out;
+}
+.tea-stage-btn.steeping .tea-liquid,
+.tea-stage-btn.brewed .tea-liquid {
+  transform: scaleY(1);
+  opacity: 0.42;
+}
+.tea-blossom {
+  opacity: 0;
+  transform: translate(46px, 56px) scale(0.4);
+  transition: transform 2.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 2.2s ease;
+}
+.tea-stage-btn.steeping .tea-blossom,
+.tea-stage-btn.brewed .tea-blossom {
+  opacity: 1;
+  transform: translate(46px, 42px) scale(1);
+}
+.tea-steam {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.tea-stage-btn.steeping .tea-steam,
+.tea-stage-btn.brewed .tea-steam {
+  opacity: 0.55;
+  animation: steamFloat 2.4s ease-in-out infinite;
+}
+@keyframes steamFloat {
+  0%, 100% { transform: translateY(0); opacity: 0.35; }
+  50% { transform: translateY(-3px); opacity: 0.72; }
+}

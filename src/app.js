@@ -31,15 +31,12 @@ const liveCanvas = document.getElementById('live-canvas');
 const liveCtx = liveCanvas.getContext('2d');
 const speciesPicker = document.getElementById('species-picker');
 const stylePicker = document.getElementById('style-picker');
-const speciesSubtitle = document.getElementById('species-subtitle');
 const themeToggle = document.getElementById('theme-toggle');
 const themeLabel = document.getElementById('theme-label');
 
 const toggleHideCursor = document.getElementById('toggle-hide-cursor');
 const togglePollen = document.getElementById('toggle-pollen');
-const liveStateText = document.getElementById('live-state-text');
 
-const btnTestTwirl = document.getElementById('btn-test-twirl');
 const btnTestLoading = document.getElementById('btn-test-loading');
 const loadBtnLabel = document.getElementById('load-btn-label');
 const poetryInput = document.getElementById('poetry-input');
@@ -68,7 +65,6 @@ function detectHoverContext(target) {
 function selectSpecies(id) {
   activeSpecies = getSpeciesById(id);
   document.documentElement.style.setProperty('--accent', activeSpecies.accent || '#3464b8');
-  speciesSubtitle.textContent = `${activeSpecies.name}（${activeSpecies.latin}）· ${activeSpecies.desc || ''}`;
   speciesPicker.querySelectorAll('.species-chip').forEach((el) => {
     el.classList.toggle('active', el.dataset.species === activeSpecies.id);
   });
@@ -108,10 +104,14 @@ function buildStylePicker() {
   }
 }
 
+// Zero-flicker endless field guide list (6 copies + silent idle recenter)
+const SCROLL_COPIES = 6;
+let singleBlockHeight = 0;
+let scrollIdleTimer = null;
+
 function buildFieldGuideList() {
   scrollBox.innerHTML = '';
-  // Render 3 identical copies for seamless infinite bidirectional looping!
-  for (let copy = 0; copy < 3; copy++) {
+  for (let copy = 0; copy < SCROLL_COPIES; copy++) {
     for (const sp of SPECIES) {
       const row = document.createElement('div');
       row.className = 'field-row';
@@ -128,25 +128,26 @@ function buildFieldGuideList() {
     }
   }
   requestAnimationFrame(() => {
-    const third = scrollBox.scrollHeight / 3;
-    if (third > 0) scrollBox.scrollTop = third;
+    singleBlockHeight = scrollBox.scrollHeight / SCROLL_COPIES;
+    if (singleBlockHeight > 0) {
+      scrollBox.scrollTop = singleBlockHeight * 2.5;
+    }
   });
 }
 
-let isWrappingScroll = false;
-scrollBox.addEventListener('scroll', () => {
-  if (isWrappingScroll) return;
-  const third = scrollBox.scrollHeight / 3;
-  if (third <= 0) return;
-  if (scrollBox.scrollTop < third * 0.35) {
-    isWrappingScroll = true;
-    scrollBox.scrollTop += third;
-    isWrappingScroll = false;
-  } else if (scrollBox.scrollTop > third * 1.65) {
-    isWrappingScroll = true;
-    scrollBox.scrollTop -= third;
-    isWrappingScroll = false;
+function recenterScrollIfNeeded() {
+  if (singleBlockHeight <= 0) return;
+  const top = scrollBox.scrollTop;
+  if (top < singleBlockHeight * 1.2) {
+    scrollBox.scrollTop = top + singleBlockHeight * 2;
+  } else if (top > singleBlockHeight * 4.2) {
+    scrollBox.scrollTop = top - singleBlockHeight * 2;
   }
+}
+
+scrollBox.addEventListener('scroll', () => {
+  clearTimeout(scrollIdleTimer);
+  scrollIdleTimer = setTimeout(recenterScrollIfNeeded, 160);
 }, { passive: true });
 
 themeToggle.addEventListener('click', () => {
@@ -160,7 +161,7 @@ togglePollen.addEventListener('change', () => {
   controller.pollenEnabled = togglePollen.checked;
 });
 
-// 4 Tuning Sliders (sync slider + numeric input + reset button)
+// 4 Tuning Sliders
 function bindTuneControl(rangeId, numId, resetId, defaultInt, decimals, onChange) {
   const rangeEl = document.getElementById(rangeId);
   const numEl = document.getElementById(numId);
@@ -194,7 +195,7 @@ bindTuneControl('in-follow', 'num-follow', 'reset-follow', 100, 1, (v) => { cont
 bindTuneControl('in-dot',    'num-dot',    'reset-dot',    100, 1, (v) => { controller.dotScale = v; });
 bindTuneControl('in-ibeam',  'num-ibeam',  'reset-ibeam',  100, 1, (v) => { controller.ibeamScale = v; });
 
-// Global pointer tracking (using exact ButterflyController API!)
+// Global pointer tracking
 window.addEventListener('pointermove', (e) => {
   controller.setHoverContext(detectHoverContext(e.target));
   controller.setTarget(e.clientX, e.clientY, isDraggingToken || (e.buttons & 1) === 1);
@@ -226,22 +227,51 @@ window.addEventListener('wheel', (e) => {
   controller.notifyScroll(e.deltaY);
 }, { passive: true });
 
-// 1. Starlight Click Buds
-const starBuds = document.querySelectorAll('#precision-row .star-bud');
+// 1. Click to Bloom Flowers!
+const BLOOM_SVG = `
+  <svg class="bud-flower-svg" viewBox="0 0 36 36" width="32" height="32" fill="none" aria-hidden="true">
+    <g class="petals">
+      <ellipse cx="18" cy="9" rx="4.4" ry="7.2" fill="var(--accent)" opacity="0.42"/>
+      <ellipse cx="18" cy="27" rx="4.4" ry="7.2" fill="var(--accent)" opacity="0.42"/>
+      <ellipse cx="9" cy="18" rx="7.2" ry="4.4" fill="var(--accent)" opacity="0.42"/>
+      <ellipse cx="27" cy="18" rx="7.2" ry="4.4" fill="var(--accent)" opacity="0.42"/>
+      <ellipse cx="11.5" cy="11.5" rx="4.2" ry="6.8" transform="rotate(-45 11.5 11.5)" fill="var(--accent)" opacity="0.32"/>
+      <ellipse cx="24.5" cy="24.5" rx="4.2" ry="6.8" transform="rotate(-45 24.5 24.5)" fill="var(--accent)" opacity="0.32"/>
+      <ellipse cx="24.5" cy="11.5" rx="4.2" ry="6.8" transform="rotate(45 24.5 11.5)" fill="var(--accent)" opacity="0.32"/>
+      <ellipse cx="11.5" cy="24.5" rx="4.2" ry="6.8" transform="rotate(45 11.5 24.5)" fill="var(--accent)" opacity="0.32"/>
+    </g>
+    <circle class="bud-core" cx="18" cy="18" r="4" fill="var(--accent)"/>
+  </svg>
+`;
+
+const bloomBuds = document.querySelectorAll('#precision-row .bloom-bud');
 const precisionStatus = document.getElementById('precision-status');
-starBuds.forEach((bud) => {
-  bud.addEventListener('click', () => {
-    bud.classList.toggle('lit');
-    const count = document.querySelectorAll('#precision-row .star-bud.lit').length;
-    precisionStatus.textContent = `${count} / ${starBuds.length}`;
+const btnResetBlooms = document.getElementById('btn-reset-blooms');
+
+function updateBloomCount() {
+  const count = document.querySelectorAll('#precision-row .bloom-bud.bloomed').length;
+  precisionStatus.textContent = `${count} / ${bloomBuds.length}`;
+  btnResetBlooms.hidden = count < bloomBuds.length;
+}
+
+bloomBuds.forEach((bud) => {
+  bud.innerHTML = BLOOM_SVG;
+  bud.addEventListener('click', (e) => {
+    const willBloom = !bud.classList.contains('bloomed');
+    bud.classList.toggle('bloomed', willBloom);
+    if (willBloom) {
+      controller.spawnPollen(e.clientX, e.clientY, activeSpecies, 8, 1.15);
+    }
+    updateBloomCount();
   });
 });
 
-btnTestTwirl.addEventListener('click', () => {
-  controller.triggerTwirl(activeSpecies);
+btnResetBlooms.addEventListener('click', () => {
+  bloomBuds.forEach((b) => b.classList.remove('bloomed'));
+  updateBloomCount();
 });
 
-// 2. Notepad Typing
+// 2. Text / Notepad
 poetryInput.addEventListener('input', () => {
   controller.notifyKeystroke(activeSpecies);
 });
@@ -251,12 +281,13 @@ scrollBox.addEventListener('wheel', (e) => {
   controller.notifyScroll(e.deltaY);
 }, { passive: true });
 
-// 4. Intuitive Drag Token -> Drop Slot
+// 4. Drag Seed into Pot -> Sprout Blooming Stem!
 const dragArena = document.getElementById('drag-arena');
 const dragToken = document.getElementById('drag-token');
+const dragArrow = document.getElementById('drag-arrow');
 const dropSlot = document.getElementById('drop-slot');
 const dropSlotLabel = document.getElementById('drop-slot-label');
-const dragBadge = document.getElementById('drag-badge');
+const btnResetPlant = document.getElementById('btn-reset-plant');
 
 let dragStartX = 0;
 let dragStartY = 0;
@@ -270,7 +301,7 @@ function isOverDropSlot() {
   const sRect = dropSlot.getBoundingClientRect();
   const cx = tRect.left + tRect.width * 0.5;
   const cy = tRect.top + tRect.height * 0.5;
-  return cx >= sRect.left - 12 && cx <= sRect.right + 12 && cy >= sRect.top - 12 && cy <= sRect.bottom + 12;
+  return cx >= sRect.left - 16 && cx <= sRect.right + 16 && cy >= sRect.top - 16 && cy <= sRect.bottom + 16;
 }
 
 dragToken.addEventListener('pointerdown', (e) => {
@@ -288,14 +319,12 @@ dragToken.addEventListener('pointerdown', (e) => {
 dragToken.addEventListener('pointermove', (e) => {
   if (!isDraggingToken) return;
   const arenaRect = dragArena.getBoundingClientRect();
-  const maxX = Math.max(80, arenaRect.width * 0.58);
-  const maxY = Math.max(44, arenaRect.height * 0.36);
+  const maxX = Math.max(90, arenaRect.width * 0.58);
+  const maxY = Math.max(46, arenaRect.height * 0.36);
   tokenDX = Math.max(-40, Math.min(maxX, baseDX + (e.clientX - dragStartX)));
   tokenDY = Math.max(-maxY, Math.min(maxY, baseDY + (e.clientY - dragStartY)));
   dragToken.style.transform = `translate(${tokenDX}px, ${tokenDY}px)`;
-
-  const over = isOverDropSlot();
-  dropSlot.classList.toggle('over', over);
+  dropSlot.classList.toggle('over', isOverDropSlot());
   controller.setTarget(e.clientX, e.clientY, true);
 });
 
@@ -303,35 +332,50 @@ function endTokenDrag(e) {
   if (!isDraggingToken) return;
   isDraggingToken = false;
   dragToken.classList.remove('dragging');
-  const landed = isOverDropSlot();
+  const planted = isOverDropSlot();
   dropSlot.classList.remove('over');
-  dropSlot.classList.toggle('landed', landed);
-  if (landed) {
-    dropSlotLabel.textContent = '✓ 已落定';
-    dragBadge.textContent = '再拖回来试试';
-    controller.spawnPollen(e.clientX, e.clientY, activeSpecies, 6, 1.1);
+  if (planted) {
+    dropSlot.classList.add('planted');
+    dragToken.classList.add('hidden-token');
+    dragArrow.classList.add('hidden-token');
+    dropSlotLabel.textContent = '发芽啦 ✦';
+    btnResetPlant.hidden = false;
+    controller.spawnPollen(e.clientX, e.clientY, activeSpecies, 10, 1.25);
   } else {
     tokenDX = 0;
     tokenDY = 0;
     dragToken.style.transform = '';
-    dropSlotLabel.textContent = '落点';
-    dragBadge.textContent = '拖动滑块至虚线框';
   }
   controller.setTarget(e.clientX, e.clientY, false);
 }
 dragToken.addEventListener('pointerup', endTokenDrag);
 dragToken.addEventListener('pointercancel', endTokenDrag);
 
-// 6. Orbit Loading Button
-let loadTimer = null;
-btnTestLoading.addEventListener('click', () => {
+btnResetPlant.addEventListener('click', () => {
+  dropSlot.classList.remove('planted');
+  dragToken.classList.remove('hidden-token');
+  dragArrow.classList.remove('hidden-token');
+  tokenDX = 0;
+  tokenDY = 0;
+  dragToken.style.transform = '';
+  dropSlotLabel.textContent = '拖入花盆';
+  btnResetPlant.hidden = true;
+});
+
+// 6. Flower Tea Steeping (Orbit Loading)
+let teaTimer = null;
+btnTestLoading.addEventListener('click', (e) => {
+  btnTestLoading.classList.remove('brewed');
+  void btnTestLoading.offsetWidth;
+  btnTestLoading.classList.add('steeping');
+  loadBtnLabel.textContent = '正在冲泡…';
   controller.triggerLoading(3.0);
-  btnTestLoading.classList.add('loading');
-  loadBtnLabel.textContent = '盘旋加载中…';
-  clearTimeout(loadTimer);
-  loadTimer = setTimeout(() => {
-    btnTestLoading.classList.remove('loading');
-    loadBtnLabel.textContent = '触发加载';
+  clearTimeout(teaTimer);
+  teaTimer = setTimeout(() => {
+    btnTestLoading.classList.remove('steeping');
+    btnTestLoading.classList.add('brewed');
+    loadBtnLabel.textContent = '茶已泡好 · 再来一杯';
+    controller.spawnPollen(e.clientX, e.clientY, activeSpecies, 8, 1.1);
   }, 3000);
 });
 
@@ -343,7 +387,6 @@ function tick(now) {
 
   controller.pollenEnabled = togglePollen.checked;
   const pose = controller.update(dt, activeSpecies);
-  liveStateText.textContent = controller.stateLabel || '悠然漫飞';
 
   liveCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   controller.render(liveCtx, pose, activeSpecies, isDark);
