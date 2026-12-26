@@ -19,8 +19,12 @@ let isDraggingToken = false;
 
 const controller = new ButterflyController();
 controller.physics = { ...DEFAULT_PHYSICS };
-controller.scale = 1.08;
+controller.scale = 1.05;
+controller.followSpeed = 1.0;
+controller.dotScale = 1.0;
+controller.ibeamScale = 1.0;
 controller.showHotspot = true;
+controller.alwaysShowAnchor = true;
 controller.artStyle = activeStyle;
 
 const liveCanvas = document.getElementById('live-canvas');
@@ -132,6 +136,40 @@ toggleHideCursor.addEventListener('change', applyNativeCursorVisibility);
 togglePollen.addEventListener('change', () => {
   controller.pollenEnabled = togglePollen.checked;
 });
+
+// 4 Tuning Sliders (sync slider + numeric input + reset button)
+function bindTuneControl(rangeId, numId, resetId, defaultInt, decimals, onChange) {
+  const rangeEl = document.getElementById(rangeId);
+  const numEl = document.getElementById(numId);
+  const resetBtn = document.getElementById(resetId);
+  const minV = Number(rangeEl.min) / 100;
+  const maxV = Number(rangeEl.max) / 100;
+
+  function apply(v) {
+    const clamped = Math.max(minV, Math.min(maxV, v));
+    const intVal = Math.round(clamped * 100);
+    rangeEl.value = intVal;
+    numEl.value = clamped.toFixed(decimals);
+    const pct = ((intVal - Number(rangeEl.min)) / (Number(rangeEl.max) - Number(rangeEl.min))) * 100;
+    rangeEl.style.setProperty('--pct', `${pct.toFixed(1)}%`);
+    resetBtn.classList.toggle('dirty', Math.abs(intVal - defaultInt) >= 1);
+    onChange(clamped);
+  }
+
+  rangeEl.addEventListener('input', () => apply(Number(rangeEl.value) / 100));
+  numEl.addEventListener('change', () => {
+    const parsed = parseFloat(numEl.value);
+    apply(Number.isFinite(parsed) ? parsed : defaultInt / 100);
+  });
+  numEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') numEl.blur(); });
+  resetBtn.addEventListener('click', () => apply(defaultInt / 100));
+  apply(defaultInt / 100);
+}
+
+bindTuneControl('in-scale',  'num-scale',  'reset-scale',  105, 2, (v) => { controller.scale = v; });
+bindTuneControl('in-follow', 'num-follow', 'reset-follow', 100, 1, (v) => { controller.followSpeed = v; });
+bindTuneControl('in-dot',    'num-dot',    'reset-dot',    100, 1, (v) => { controller.dotScale = v; });
+bindTuneControl('in-ibeam',  'num-ibeam',  'reset-ibeam',  100, 1, (v) => { controller.ibeamScale = v; });
 
 // Global pointer tracking (using exact ButterflyController API!)
 window.addEventListener('pointermove', (e) => {

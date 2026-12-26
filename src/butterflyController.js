@@ -69,6 +69,7 @@ export class ButterflyController {
     // Precision reticle smooth animations (smart auto-appear)
     this.reticleScale = 1.0;
     this.reticleOpacity = 0.0;
+    this.ibeamScale = 1.0;
     this.clickAnchorTimer = 0;
     this.ripples = [];
 
@@ -509,33 +510,35 @@ export class ButterflyController {
     ctx.save();
     ctx.globalAlpha = this.reticleOpacity;
 
-    // 2. Smart auto-appearing organic anchor (pure translucent tint, no white plastic core!)
-    const ds = Math.max(0.6, Math.min(2.6, this.dotScale || 1.0));
+    // 2. Species-matched luminous soft-dot & independent text I-beam (matches desktop app!)
+    const ds = Math.max(0.6, Math.min(5.0, this.dotScale || 1.0));
+    const is = Math.max(0.6, Math.min(2.5, this.ibeamScale || 1.0));
+    const tint = isDark ? (species.swatch || species.accent) : species.accent;
+
     if (this.hoverContext === 'text') {
-      // Gossamer vertical light-thread I-beam (fades smoothly at both ends)
-      const h = 9.5 * ds;
+      const h = 10.5 * is;
       const grad = ctx.createLinearGradient(tx, ty - h, tx, ty + h);
-      grad.addColorStop(0, `${species.accent}00`);
-      grad.addColorStop(0.22, `${species.accent}cc`);
-      grad.addColorStop(0.5, species.accent);
-      grad.addColorStop(0.78, `${species.accent}cc`);
-      grad.addColorStop(1, `${species.accent}00`);
+      grad.addColorStop(0, `${tint}00`);
+      grad.addColorStop(0.18, `${tint}dd`);
+      grad.addColorStop(0.5, tint);
+      grad.addColorStop(0.82, `${tint}dd`);
+      grad.addColorStop(1, `${tint}00`);
 
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 1.5 * Math.sqrt(ds);
+      ctx.lineWidth = 1.85 * Math.sqrt(is);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(tx, ty - h);
       ctx.lineTo(tx, ty + h);
       ctx.stroke();
     } else {
-      // Pure monochrome tinted watercolor/mist mote — no white center, no hard edge
-      const outerR = (10.5 + breathe * 1.2) * this.reticleScale * ds;
-      const tint = isDark ? (species.swatch || species.accent) : species.accent;
+      // Soft outer halo + clearly readable monochrome luminous core (no harsh ring, no white center)
+      const outerR = (11.5 + breathe * 1.1) * this.reticleScale * ds;
       const mist = ctx.createRadialGradient(tx, ty, 0, tx, ty, outerR);
-      mist.addColorStop(0, `${tint}cc`);
-      mist.addColorStop(0.32, `${tint}72`);
-      mist.addColorStop(0.64, `${tint}24`);
+      mist.addColorStop(0, `${tint}f5`);
+      mist.addColorStop(0.28, `${tint}e6`);
+      mist.addColorStop(0.46, `${tint}88`);
+      mist.addColorStop(0.74, `${tint}28`);
       mist.addColorStop(1, `${tint}00`);
 
       ctx.fillStyle = mist;
