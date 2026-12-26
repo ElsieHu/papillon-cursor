@@ -1,6 +1,6 @@
 {
   "name": "papillon-cursor-desktop",
-  "version": "1.0.0",
+  "version": "1.2.1",
   "description": "Papillon — 优雅蝴蝶动态伴飞指针桌面端 (Windows / macOS)",
   "main": "main.js",
   "scripts": {

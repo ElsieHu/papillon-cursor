@@ -616,10 +616,6 @@
 
     window.SettingsBridge = {
       setState(st) {
-        if (st.platform === 'windows') {
-          rowSoftCape.style.display = 'none';
-          rowIBeamScale.style.display = 'none';
-        }
         if (Array.isArray(st.speciesFull) && st.speciesFull.length > 0) {
           registerSpeciesList(st.speciesFull);
         }
