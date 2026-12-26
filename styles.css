@@ -1095,3 +1095,291 @@ html.hide-native-cursor * {
   border: 1px solid var(--border);
   background: var(--surface);
 }
+
+/* Cat-Cursor Inspired Micro-Toy Cards */
+.toy-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 18px !important;
+  gap: 12px;
+  overflow: hidden;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-head .card-tag {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.toy-body {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+}
+
+/* 1. Starlight Click Arena */
+.click-arena {
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 72%);
+}
+.star-bud {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--surface-solid);
+  transform: translate(-50%, -50%);
+  cursor: inherit;
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.25s ease;
+}
+.star-bud:hover {
+  transform: translate(-50%, -50%) scale(1.22);
+  border-color: var(--accent);
+}
+.star-bud.lit {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.subtle-pill-btn {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--ink-muted);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 11.5px;
+  cursor: inherit;
+  transition: all 0.16s ease;
+}
+.subtle-pill-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* 2. Full-bleed Ruled Stationery Notepad */
+.notepad-body {
+  align-items: stretch;
+}
+.ruled-notepad {
+  width: 100%;
+  height: 100%;
+  min-height: 152px;
+  resize: none;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 28px;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 27px,
+      color-mix(in srgb, var(--border) 65%, transparent) 27px,
+      color-mix(in srgb, var(--border) 65%, transparent) 28px
+    ),
+    var(--surface-solid);
+  outline: none;
+}
+.ruled-notepad:focus {
+  border-color: var(--accent);
+}
+
+/* 3. Full-bleed Scrollable Field Guide */
+.scroll-fill-body {
+  align-items: stretch;
+}
+.field-scroll {
+  width: 100%;
+  height: 162px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 6px 4px 2px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 88%, transparent 100%);
+}
+.field-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--surface-solid) 65%, transparent);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.field-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--surface-solid);
+}
+.field-dot {
+  flex: 0 0 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 5px;
+}
+.field-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.field-info strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.field-info span {
+  font-size: 11px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 4. Drag Token -> Dashed Drop Slot */
+.drag-badge {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.drag-arena {
+  gap: 18px;
+  padding: 0 8px;
+}
+.drag-token {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--surface-solid);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 4px 12px rgba(24, 20, 16, 0.08);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  user-select: none;
+  touch-action: none;
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.drag-token:hover {
+  border-color: var(--accent);
+}
+.drag-token.dragging {
+  border-color: var(--accent);
+  box-shadow: 0 12px 26px rgba(24, 20, 16, 0.14);
+}
+.grip-dots {
+  color: var(--ink-muted);
+  letter-spacing: -1px;
+  font-size: 14px;
+}
+.drag-arrow {
+  color: var(--ink-muted);
+  opacity: 0.45;
+  font-size: 16px;
+  user-select: none;
+}
+.drop-slot {
+  width: 118px;
+  height: 54px;
+  border-radius: 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink-muted) 42%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--ink-muted);
+  transition: all 0.18s ease;
+}
+.drop-slot.over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.drop-slot.landed {
+  border-style: solid;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 5. Botanical Perch Flower */
+.perch-arena {
+  flex-direction: column;
+  gap: 8px;
+}
+.perch-target {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.perch-ripple {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  animation: perchPulse 2.8s ease-in-out infinite;
+}
+@keyframes perchPulse {
+  0%, 100% { transform: scale(0.9); opacity: 0.55; }
+  50% { transform: scale(1.16); opacity: 0.18; }
+}
+.perch-hint {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+/* 6. Orbit Loading Pill */
+.load-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 22px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: inherit;
+  transition: all 0.18s ease;
+}
+.load-pill-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.load-pill-btn.loading {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-solid));
+}
+.load-pill-btn.loading .load-ring {
+  animation: spinRing 0.9s linear infinite;
+}
+@keyframes spinRing {
+  to { transform: rotate(360deg); }
+}

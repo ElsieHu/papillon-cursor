@@ -50,91 +50,111 @@
       <p class="species-caption" id="species-subtitle"></p>
     </section>
 
-    <!-- 6 Clean Interactive Zones (Minimal labels, pure tactile feel) -->
+    <!-- 6 Self-Evident Micro-Toys -->
     <section class="sandbox-grid" aria-label="互动试玩区">
-      <!-- 1. Precision Click & Twirl -->
-      <article class="sandbox-card">
-        <div class="card-tag">轻点</div>
-        <div class="card-body">
-          <div class="precision-row" id="precision-row">
-            <button class="micro-dot" data-cursor="pointer" aria-label="点亮 1"></button>
-            <button class="micro-dot" data-cursor="pointer" aria-label="点亮 2"></button>
-            <button class="micro-dot" data-cursor="pointer" aria-label="点亮 3"></button>
-            <button class="micro-dot" data-cursor="pointer" aria-label="点亮 4"></button>
-            <span class="precision-status" id="precision-status">0 / 4</span>
+      <!-- 1. Starlight Click & Twirl -->
+      <article class="sandbox-card toy-card">
+        <div class="card-head">
+          <span class="card-tag">轻点 · 旋舞</span>
+          <span class="precision-status" id="precision-status">0 / 5</span>
+        </div>
+        <div class="toy-body click-arena" id="precision-row">
+          <button class="star-bud" style="left:16%;top:28%" data-cursor="pointer" aria-label="星点 1"></button>
+          <button class="star-bud" style="left:38%;top:62%" data-cursor="pointer" aria-label="星点 2"></button>
+          <button class="star-bud" style="left:55%;top:26%" data-cursor="pointer" aria-label="星点 3"></button>
+          <button class="star-bud" style="left:75%;top:58%" data-cursor="pointer" aria-label="星点 4"></button>
+          <button class="star-bud" style="left:85%;top:24%" data-cursor="pointer" aria-label="星点 5"></button>
+          <button class="subtle-pill-btn" id="btn-test-twirl" data-cursor="pointer">右键 / 点此旋舞 ✦</button>
+        </div>
+      </article>
+
+      <!-- 2. Full-bleed Stationery Notepad -->
+      <article class="sandbox-card toy-card">
+        <div class="card-head">
+          <span class="card-tag">书写</span>
+        </div>
+        <div class="toy-body notepad-body">
+          <textarea class="ruled-notepad" id="poetry-input" data-cursor="text" placeholder="在这里写几个字……">春风拂过纸页，蝴蝶静栖在光标一侧。</textarea>
+        </div>
+      </article>
+
+      <!-- 3. Full-bleed Scrollable Field Guide -->
+      <article class="sandbox-card toy-card">
+        <div class="card-head">
+          <span class="card-tag">滚动</span>
+        </div>
+        <div class="toy-body scroll-fill-body">
+          <div class="field-scroll" id="scroll-box"></div>
+        </div>
+      </article>
+
+      <!-- 4. Intuitive Drag Token -> Drop Target -->
+      <article class="sandbox-card toy-card">
+        <div class="card-head">
+          <span class="card-tag">拖拽</span>
+          <span class="drag-badge" id="drag-badge">拖动滑块至虚线框</span>
+        </div>
+        <div class="toy-body drag-arena" id="drag-arena">
+          <div class="drag-token" id="drag-token" data-cursor="pointer" role="button" tabindex="0">
+            <span class="grip-dots" aria-hidden="true">⋮⋮</span>
+            <span>按住拖动</span>
           </div>
-          <div class="action-row">
-            <button class="demo-btn" id="btn-test-click" data-cursor="pointer">轻点 ✦</button>
-            <button class="demo-btn secondary" id="btn-test-twirl" data-cursor="pointer">旋舞</button>
+          <span class="drag-arrow" aria-hidden="true">→</span>
+          <div class="drop-slot" id="drop-slot">
+            <span id="drop-slot-label">落点</span>
           </div>
         </div>
       </article>
 
-      <!-- 2. Text / Typing -->
-      <article class="sandbox-card">
-        <div class="card-tag">书写</div>
-        <div class="card-body">
-          <textarea class="poetry-input" id="poetry-input" data-cursor="text" rows="3" placeholder="随便写几个字……">春风拂过纸页，蝴蝶静栖在光标一侧。</textarea>
+      <!-- 5. Botanical Perch Flower (Rest) -->
+      <article class="sandbox-card toy-card perch-card" id="botanical-perch" data-cursor="perch">
+        <div class="card-head">
+          <span class="card-tag">小憩</span>
         </div>
-      </article>
-
-      <!-- 3. Scroll Up / Down -->
-      <article class="sandbox-card">
-        <div class="card-tag">滚动</div>
-        <div class="card-body">
-          <div class="scroll-box" id="scroll-box">
-            <p>光明女神闪蝶 · Morpho helena</p>
-            <p>宽纹黑脉绡蝶 · Greta oto</p>
-            <p>玫瑰粉透翅蝶 · Cithaerias pireta</p>
-            <p>中华枯叶蝶 · Kallima inachus</p>
-            <p>秋叶枯叶蝶 · Autumn Leaf</p>
-            <p>孔雀蛱蝶 · Aglais io</p>
-            <p>月神蛾 · Actias luna</p>
-            <p>太阳闪蝶 · Morpho hecuba</p>
-            <p>亚历山大女王鸟翼蝶 · Ornithoptera alexandrae</p>
-            <p>紫斑蝶 · Euploea mulciber</p>
-            <p>帝王蝶 · Danaus plexippus</p>
+        <div class="toy-body perch-arena" data-cursor="perch">
+          <div class="perch-target" data-cursor="perch">
+            <span class="perch-ripple" aria-hidden="true"></span>
+            <svg class="flower-svg" viewBox="0 0 64 64" width="54" height="54" fill="none" aria-hidden="true">
+              <g opacity="0.22" fill="var(--accent)">
+                <ellipse cx="32" cy="17" rx="8" ry="12"/>
+                <ellipse cx="32" cy="47" rx="8" ry="12"/>
+                <ellipse cx="17" cy="32" rx="12" ry="8"/>
+                <ellipse cx="47" cy="32" rx="12" ry="8"/>
+                <ellipse cx="21.5" cy="21.5" rx="8" ry="11" transform="rotate(-45 21.5 21.5)"/>
+                <ellipse cx="42.5" cy="42.5" rx="8" ry="11" transform="rotate(-45 42.5 42.5)"/>
+                <ellipse cx="42.5" cy="21.5" rx="8" ry="11" transform="rotate(45 42.5 21.5)"/>
+                <ellipse cx="21.5" cy="42.5" rx="8" ry="11" transform="rotate(45 21.5 42.5)"/>
+              </g>
+              <circle cx="32" cy="32" r="5.5" fill="var(--accent)" opacity="0.82"/>
+            </svg>
           </div>
+          <span class="perch-hint" data-cursor="perch">停落于此</span>
         </div>
       </article>
 
-      <!-- 4. Drag -->
-      <article class="sandbox-card draggable-card" id="drag-petal" data-cursor="pointer">
-        <div class="card-tag">拖拽</div>
-        <div class="card-body drag-body">
-          <div class="petal-icon" aria-hidden="true">✦</div>
-          <strong>按住拖动</strong>
+      <!-- 6. Interactive Orbit Loading Button -->
+      <article class="sandbox-card toy-card">
+        <div class="card-head">
+          <span class="card-tag">加载</span>
         </div>
-      </article>
-
-      <!-- 5. Botanical Perch (Rest) -->
-      <article class="sandbox-card perch-card" id="botanical-perch" data-cursor="perch">
-        <div class="card-tag">小憩</div>
-        <div class="card-body perch-body">
-          <svg class="branch-svg" viewBox="0 0 260 72" fill="none" aria-hidden="true">
-            <path d="M18 56 C78 46, 152 38, 240 20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
-            <path d="M104 42 C102 28, 114 20, 126 24 C122 36, 112 42, 104 42 Z" fill="currentColor" opacity="0.16"/>
-            <path d="M174 32 C178 18, 192 14, 200 22 C192 32, 182 34, 174 32 Z" fill="currentColor" opacity="0.16"/>
-            <circle cx="148" cy="36" r="3" fill="var(--accent)" opacity="0.72"/>
-          </svg>
-        </div>
-      </article>
-
-      <!-- 6. Orbit Loading -->
-      <article class="sandbox-card">
-        <div class="card-tag">加载</div>
-        <div class="card-body center-body">
-          <button class="demo-btn secondary" id="btn-test-loading" data-cursor="pointer">环绕加载</button>
+        <div class="toy-body load-arena">
+          <button class="load-pill-btn" id="btn-test-loading" data-cursor="pointer">
+            <svg class="load-ring" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" opacity="0.22"/>
+              <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span id="load-btn-label">触发加载</span>
+          </button>
         </div>
       </article>
     </section>
 
     <footer class="minimal-bar">
-      <label class="pill-toggle">
+      <label class="pill-toggle" data-cursor="pointer">
         <input type="checkbox" id="toggle-hide-cursor" checked />
         <span>隐藏系统光标</span>
       </label>
-      <label class="pill-toggle">
+      <label class="pill-toggle" data-cursor="pointer">
         <input type="checkbox" id="toggle-pollen" checked />
         <span>微光鳞粉</span>
       </label>
