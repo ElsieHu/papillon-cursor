@@ -6,22 +6,17 @@
   <title>Papillon</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body data-theme="light">
+  <canvas id="petal-canvas" aria-hidden="true"></canvas>
   <canvas id="live-canvas" aria-hidden="true"></canvas>
 
-  <!-- Minimal Top Bar -->
+  <!-- Minimal Airy Header -->
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 28 24" width="22" height="19" fill="none">
-          <path d="M14 12C11.5 6 4.5 2 2 6.5C0 10 4.5 14 10.5 13.5C6.5 15 5 19.5 8 21C10.5 22.2 13 18.5 14 14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M14 12C16.5 6 23.5 2 26 6.5C28 10 23.5 14 17.5 13.5C21.5 15 23 19.5 20 21C17.5 22.2 15 18.5 14 14.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M14 9V17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-      </span>
+      <img class="brand-logo" src="./docs/logo-nobg.svg" alt="Papillon" />
       <span class="brand-name">Papillon</span>
     </div>
 
@@ -36,7 +31,7 @@
     </div>
   </header>
 
-  <!-- Pure Interactive Play Studio -->
+  <!-- Airy Garden Mist Playground -->
   <main class="play-stage">
     <section class="selector-dock" aria-label="品种与画风">
       <div class="selector-row">
@@ -53,7 +48,7 @@
             <span>蝴蝶大小</span>
             <div class="tune-val">
               <span class="num-pill"><input type="number" id="num-scale" min="0.65" max="1.80" step="0.05" value="1.05" /><span>×</span></span>
-              <button class="reset-dot" id="reset-scale" title="重置蝴蝶大小" data-cursor="pointer">↺</button>
+              <button class="reset-dot" id="reset-scale" title="重置" data-cursor="pointer">↺</button>
             </div>
           </div>
           <input type="range" class="sleek-range" id="in-scale" min="65" max="180" value="105" data-cursor="pointer" />
@@ -63,7 +58,7 @@
             <span>跟随速度</span>
             <div class="tune-val">
               <span class="num-pill"><input type="number" id="num-follow" min="0.4" max="3.0" step="0.1" value="1.0" /><span>×</span></span>
-              <button class="reset-dot" id="reset-follow" title="重置跟随速度" data-cursor="pointer">↺</button>
+              <button class="reset-dot" id="reset-follow" title="重置" data-cursor="pointer">↺</button>
             </div>
           </div>
           <input type="range" class="sleek-range" id="in-follow" min="40" max="300" value="100" data-cursor="pointer" />
@@ -73,7 +68,7 @@
             <span>光点大小</span>
             <div class="tune-val">
               <span class="num-pill"><input type="number" id="num-dot" min="0.7" max="5.0" step="0.1" value="1.0" /><span>×</span></span>
-              <button class="reset-dot" id="reset-dot" title="重置光点大小" data-cursor="pointer">↺</button>
+              <button class="reset-dot" id="reset-dot" title="重置" data-cursor="pointer">↺</button>
             </div>
           </div>
           <input type="range" class="sleek-range" id="in-dot" min="70" max="500" value="100" data-cursor="pointer" />
@@ -83,7 +78,7 @@
             <span>输入竖线</span>
             <div class="tune-val">
               <span class="num-pill"><input type="number" id="num-ibeam" min="0.7" max="2.5" step="0.1" value="1.0" /><span>×</span></span>
-              <button class="reset-dot" id="reset-ibeam" title="重置输入竖线大小" data-cursor="pointer">↺</button>
+              <button class="reset-dot" id="reset-ibeam" title="重置" data-cursor="pointer">↺</button>
             </div>
           </div>
           <input type="range" class="sleek-range" id="in-ibeam" min="70" max="250" value="100" data-cursor="pointer" />
@@ -91,135 +86,215 @@
       </div>
     </section>
 
-    <!-- 6 Self-Evident Playful Micro-Toys -->
-    <section class="sandbox-grid" aria-label="互动试玩区">
-      <!-- 1. Click to Bloom Flowers -->
-      <article class="sandbox-card toy-card">
-        <div class="card-head">
-          <span class="card-tag">轻点</span>
-          <div class="card-head-right">
-            <span class="precision-status" id="precision-status">0 / 5</span>
-            <button class="mini-reset-btn" id="btn-reset-blooms" data-cursor="pointer" hidden>重新含苞</button>
-          </div>
+    <!-- 6 Open Hairline-Divided Botanical Zones -->
+    <section class="mist-grid" aria-label="互动试玩区">
+      <!-- 1. Click to Bloom & Right-click to Scatter Real Petals -->
+      <article class="mist-cell">
+        <div class="cell-head">
+          <span class="cell-tag">轻点</span>
+          <button class="icon-reset" id="btn-reset-blooms" title="重置" data-cursor="pointer" hidden>↺</button>
         </div>
-        <div class="toy-body click-arena" id="precision-row">
-          <button class="bloom-bud" style="left:17%;top:32%" data-cursor="pointer" aria-label="花苞 1"></button>
+        <div class="cell-body" id="precision-row">
+          <button class="bloom-bud" style="left:18%;top:32%" data-cursor="pointer" aria-label="花苞 1"></button>
           <button class="bloom-bud" style="left:38%;top:64%" data-cursor="pointer" aria-label="花苞 2"></button>
-          <button class="bloom-bud" style="left:54%;top:28%" data-cursor="pointer" aria-label="花苞 3"></button>
-          <button class="bloom-bud" style="left:72%;top:62%" data-cursor="pointer" aria-label="花苞 4"></button>
+          <button class="bloom-bud" style="left:55%;top:28%" data-cursor="pointer" aria-label="花苞 3"></button>
+          <button class="bloom-bud" style="left:73%;top:62%" data-cursor="pointer" aria-label="花苞 4"></button>
           <button class="bloom-bud" style="left:84%;top:30%" data-cursor="pointer" aria-label="花苞 5"></button>
+          <span class="whisper-hint" id="petal-toast">右键盛开的花，吹散花瓣</span>
         </div>
       </article>
 
-      <!-- 2. Text Selection / Editing -->
-      <article class="sandbox-card toy-card">
-        <div class="card-head">
-          <span class="card-tag">文本</span>
+      <!-- 2. Text -->
+      <article class="mist-cell">
+        <div class="cell-head">
+          <span class="cell-tag">文本</span>
         </div>
-        <div class="toy-body notepad-body">
+        <div class="cell-body notepad-body">
           <textarea class="ruled-notepad" id="poetry-input" data-cursor="text" placeholder="选字、阅读或写几句……">春风拂过纸页，蝴蝶静栖在光标一侧。
 试着划选这行文字，或继续写下几个字。</textarea>
         </div>
       </article>
 
-      <!-- 3. Seamless Endless Scrollable Field Guide -->
-      <article class="sandbox-card toy-card">
-        <div class="card-head">
-          <span class="card-tag">滚动</span>
+      <!-- 3. Full-Height Zero-Flicker Endless Scroll -->
+      <article class="mist-cell">
+        <div class="cell-head">
+          <span class="cell-tag">滚动</span>
         </div>
-        <div class="toy-body scroll-fill-body">
+        <div class="cell-body scroll-fill-body">
           <div class="field-scroll" id="scroll-box"></div>
         </div>
       </article>
 
-      <!-- 4. Drag Seed into Pot -> Sprout Blooming Stem! -->
-      <article class="sandbox-card toy-card">
-        <div class="card-head">
-          <span class="card-tag">拖拽</span>
-          <button class="mini-reset-btn" id="btn-reset-plant" data-cursor="pointer" hidden>再种一株</button>
+      <!-- 4. Watercolor Seed -> Sprouting Moss Dish -->
+      <article class="mist-cell">
+        <div class="cell-head">
+          <span class="cell-tag">拖拽</span>
+          <button class="icon-reset" id="btn-reset-plant" title="重置" data-cursor="pointer" hidden>↺</button>
         </div>
-        <div class="toy-body drag-arena" id="drag-arena">
-          <div class="drag-token" id="drag-token" data-cursor="pointer" role="button" tabindex="0">
-            <span class="grip-dots" aria-hidden="true">⋮⋮</span>
-            <span>花种</span>
-          </div>
-          <span class="drag-arrow" id="drag-arrow" aria-hidden="true">→</span>
-          <div class="pot-slot" id="drop-slot">
-            <svg class="sprout-svg" id="sprout-svg" viewBox="0 0 80 78" width="66" height="64" fill="none" aria-hidden="true">
-              <!-- Blooming stem (animates in when planted) -->
-              <g class="sprout-plant">
-                <path d="M40 50 C40 36, 38 28, 41 18" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
-                <path d="M40 38 C30 35, 25 28, 28 24 C34 25, 39 32, 40 38 Z" fill="var(--accent)" opacity="0.34"/>
-                <path d="M40 34 C50 31, 55 24, 52 20 C46 21, 41 28, 40 34 Z" fill="var(--accent)" opacity="0.34"/>
-                <g class="sprout-flower" transform="translate(41, 15)">
-                  <circle cx="0" cy="-6" r="4.4" fill="var(--accent)" opacity="0.45"/>
-                  <circle cx="5.7" cy="-1.8" r="4.4" fill="var(--accent)" opacity="0.45"/>
-                  <circle cx="3.5" cy="4.8" r="4.4" fill="var(--accent)" opacity="0.45"/>
-                  <circle cx="-3.5" cy="4.8" r="4.4" fill="var(--accent)" opacity="0.45"/>
-                  <circle cx="-5.7" cy="-1.8" r="4.4" fill="var(--accent)" opacity="0.45"/>
-                  <circle cx="0" cy="0" r="3" fill="var(--accent)"/>
-                </g>
+        <div class="cell-body drag-arena" id="drag-arena">
+          <div class="seed-token" id="drag-token" data-cursor="pointer" title="拖入花器">
+            <svg viewBox="0 0 48 48" width="42" height="42" fill="none" aria-hidden="true">
+              <defs>
+                <radialGradient id="seed-grad" cx="38%" cy="32%" r="65%">
+                  <stop offset="0%" stop-color="#fff8e8" stop-opacity="0.95"/>
+                  <stop offset="45%" stop-color="var(--accent)" stop-opacity="0.72"/>
+                  <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.98"/>
+                </radialGradient>
+                <filter id="soft-sh" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#1e1812" flood-opacity="0.16"/>
+                </filter>
+              </defs>
+              <g filter="url(#soft-sh)">
+                <path d="M24 8 C31 15, 34 25, 30 34 C27.5 39, 20.5 39, 18 34 C14 25, 17 15, 24 8 Z" fill="url(#seed-grad)"/>
+                <path d="M24 12 C23.5 21, 24 28, 24 35" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.1" stroke-linecap="round"/>
+                <ellipse cx="21" cy="19" rx="2.2" ry="4.5" transform="rotate(-14 21 19)" fill="#ffffff" opacity="0.42"/>
               </g>
-              <!-- Minimalist pot silhouette -->
-              <path d="M22 50 H58 L54 72 C53.5 74, 52 75, 50 75 H30 C28 75, 26.5 74, 26 72 L22 50 Z" fill="currentColor" opacity="0.08" stroke="currentColor" stroke-width="1.3" stroke-opacity="0.32"/>
-              <path d="M19 50 H61" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.36"/>
             </svg>
-            <span class="pot-label" id="drop-slot-label">拖入花盆</span>
+          </div>
+          <svg class="drag-guide-arc" id="drag-arrow" viewBox="0 0 44 20" width="38" height="18" fill="none" aria-hidden="true">
+            <path d="M2 13 C14 5, 28 5, 40 12" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.5 3.5" opacity="0.32" stroke-linecap="round"/>
+            <path d="M36 8 L41 12.5 L35 14.5" stroke="currentColor" stroke-width="1.2" opacity="0.32" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div class="pot-slot" id="drop-slot">
+            <svg class="sprout-svg" viewBox="0 0 110 104" width="102" height="96" fill="none" aria-hidden="true">
+              <defs>
+                <radialGradient id="petal-wash" cx="42%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+                  <stop offset="45%" stop-color="var(--accent)" stop-opacity="0.62"/>
+                  <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.9"/>
+                </radialGradient>
+                <linearGradient id="leaf-wash" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#8ab886" stop-opacity="0.88"/>
+                  <stop offset="100%" stop-color="#48754b" stop-opacity="0.88"/>
+                </linearGradient>
+                <linearGradient id="dish-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#d4c3af" stop-opacity="0.58"/>
+                  <stop offset="100%" stop-color="#a89078" stop-opacity="0.72"/>
+                </linearGradient>
+              </defs>
+              <!-- Soft shadow under dish -->
+              <ellipse cx="55" cy="92" rx="28" ry="5" fill="#2a221a" opacity="0.09"/>
+              <!-- Blooming watercolor stem -->
+              <g class="sprout-plant">
+                <path d="M55 72 C54 55, 51 42, 56 26" stroke="#537a54" stroke-width="2.1" stroke-linecap="round"/>
+                <path d="M54 56 C41 52, 34 43, 38 38 C46 39, 52 48, 54 56 Z" fill="url(#leaf-wash)"/>
+                <path d="M54 50 C67 46, 74 37, 70 32 C62 33, 56 42, 54 50 Z" fill="url(#leaf-wash)"/>
+                <g transform="translate(56, 22)">
+                  <ellipse cx="0" cy="-9" rx="6.2" ry="9.5" fill="url(#petal-wash)" opacity="0.85"/>
+                  <ellipse cx="8.5" cy="-2.8" rx="6.2" ry="9.5" transform="rotate(72 8.5 -2.8)" fill="url(#petal-wash)" opacity="0.85"/>
+                  <ellipse cx="5.2" cy="7.2" rx="6.2" ry="9.5" transform="rotate(144 5.2 7.2)" fill="url(#petal-wash)" opacity="0.85"/>
+                  <ellipse cx="-5.2" cy="7.2" rx="6.2" ry="9.5" transform="rotate(-144 -5.2 7.2)" fill="url(#petal-wash)" opacity="0.85"/>
+                  <ellipse cx="-8.5" cy="-2.8" rx="6.2" ry="9.5" transform="rotate(-72 -8.5 -2.8)" fill="url(#petal-wash)" opacity="0.85"/>
+                  <circle cx="0" cy="0" r="4.2" fill="#f7d56b"/>
+                  <circle cx="-1" cy="-1" r="1.4" fill="#ffffff" opacity="0.85"/>
+                </g>
+              </g>
+              <!-- Watercolor ceramic planter dish -->
+              <ellipse cx="55" cy="72" rx="26" ry="5.5" fill="#6b5c4d" opacity="0.22"/>
+              <path d="M29 72 C31 85, 39 91, 55 91 C71 91, 79 85, 81 72 Z" fill="url(#dish-grad)"/>
+              <ellipse cx="55" cy="72" rx="26" ry="5.5" stroke="#8a7662" stroke-width="1" stroke-opacity="0.4"/>
+            </svg>
           </div>
         </div>
       </article>
 
-      <!-- 5. Botanical Branch Perch (Rest) -->
-      <article class="sandbox-card toy-card perch-card" id="botanical-perch" data-cursor="perch">
-        <div class="card-head">
-          <span class="card-tag">小憩</span>
+      <!-- 5. Watercolor Botanical Branch Perch (Rest) -->
+      <article class="mist-cell perch-card" id="botanical-perch" data-cursor="perch">
+        <div class="cell-head">
+          <span class="cell-tag">小憩</span>
         </div>
-        <div class="toy-body perch-arena" data-cursor="perch">
-          <svg class="branch-svg" viewBox="0 0 280 96" fill="none" aria-hidden="true" data-cursor="perch">
-            <path d="M18 76 C84 62, 168 48, 262 22" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" opacity="0.48"/>
-            <path d="M112 54 C104 38, 118 24, 134 30 C128 45, 120 52, 112 54 Z" fill="currentColor" opacity="0.14"/>
-            <path d="M188 38 C192 22, 208 16, 218 26 C208 38, 196 40, 188 38 Z" fill="currentColor" opacity="0.14"/>
-            <path d="M76 62 C68 50, 74 42, 84 44 C82 54, 79 60, 76 62 Z" fill="currentColor" opacity="0.12"/>
-            <circle class="branch-pulse" cx="156" cy="44" r="10" stroke="var(--accent)" stroke-width="1.2" opacity="0.35"/>
-            <circle cx="156" cy="44" r="3.4" fill="var(--accent)" opacity="0.82"/>
+        <div class="cell-body perch-arena" data-cursor="perch">
+          <svg class="branch-svg" viewBox="0 0 320 120" width="300" height="112" fill="none" aria-hidden="true" data-cursor="perch">
+            <defs>
+              <linearGradient id="twig-bark" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#6b5642" stop-opacity="0.72"/>
+                <stop offset="65%" stop-color="#8b7359" stop-opacity="0.62"/>
+                <stop offset="100%" stop-color="#a89074" stop-opacity="0.42"/>
+              </linearGradient>
+              <linearGradient id="twig-leaf-a" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#6b966e" stop-opacity="0.68"/>
+                <stop offset="100%" stop-color="#a5c79e" stop-opacity="0.45"/>
+              </linearGradient>
+              <linearGradient id="twig-leaf-b" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#87b286" stop-opacity="0.58"/>
+                <stop offset="100%" stop-color="#537a58" stop-opacity="0.65"/>
+              </linearGradient>
+            </defs>
+            <!-- Soft botanical shadow -->
+            <path d="M22 98 C98 82, 194 64, 294 34" stroke="#2c231a" stroke-width="4" stroke-linecap="round" opacity="0.05"/>
+            <!-- Main sweeping watercolor twig -->
+            <path d="M18 92 C96 76, 192 58, 296 28" stroke="url(#twig-bark)" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M108 72 C132 58, 152 48, 174 44" stroke="url(#twig-bark)" stroke-width="1.4" stroke-linecap="round" opacity="0.7"/>
+            <!-- Layered watercolor leaves -->
+            <path d="M116 69 C104 48, 122 30, 144 37 C136 55, 126 65, 116 69 Z" fill="url(#twig-leaf-a)"/>
+            <path d="M117 67 C124 55, 132 45, 141 39" stroke="#ffffff" stroke-opacity="0.35" stroke-width="0.8" stroke-linecap="round"/>
+
+            <path d="M206 50 C212 28, 234 20, 248 33 C234 48, 218 52, 206 50 Z" fill="url(#twig-leaf-b)"/>
+            <path d="M208 49 C220 42, 232 36, 244 33" stroke="#ffffff" stroke-opacity="0.32" stroke-width="0.8" stroke-linecap="round"/>
+
+            <path d="M78 78 C66 62, 74 49, 89 53 C86 65, 82 73, 78 78 Z" fill="url(#twig-leaf-b)" opacity="0.78"/>
+            <path d="M244 41 C254 49, 266 54, 276 47 C266 39, 254 38, 244 41 Z" fill="url(#twig-leaf-a)" opacity="0.82"/>
+
+            <!-- Dewdrop landing perch with smooth progress ring -->
+            <circle cx="168" cy="56" r="13" stroke="var(--accent)" stroke-width="1.2" opacity="0.22"/>
+            <circle class="perch-ring-progress" cx="168" cy="56" r="13" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="168" cy="56" r="4" fill="var(--accent)" opacity="0.82"/>
+            <circle cx="166.8" cy="54.8" r="1.2" fill="#ffffff" opacity="0.78"/>
           </svg>
-          <span class="perch-hint" data-cursor="perch">停落枝头</span>
+          <span class="whisper-hint show" data-cursor="perch">悬停片刻，落于枝头</span>
         </div>
       </article>
 
-      <!-- 6. Flower Tea Steeping (Orbit Loading) -->
-      <article class="sandbox-card toy-card">
-        <div class="card-head">
-          <span class="card-tag">花茶</span>
+      <!-- 6. Loading (Porcelain Flower Tea Infusion) -->
+      <article class="mist-cell">
+        <div class="cell-head">
+          <span class="cell-tag">加载</span>
+          <button class="icon-reset" id="btn-reset-tea" title="重置" data-cursor="pointer" hidden>↺</button>
         </div>
-        <div class="toy-body tea-arena">
+        <div class="cell-body tea-arena">
           <button class="tea-stage-btn" id="btn-test-loading" data-cursor="pointer" aria-label="冲一杯花茶">
-            <svg class="teacup-svg" viewBox="0 0 96 78" width="84" height="68" fill="none" aria-hidden="true">
-              <!-- Delicate rising steam -->
+            <svg class="teacup-svg" viewBox="0 0 112 92" width="102" height="84" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="porcelain-cup" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+                  <stop offset="60%" stop-color="#f2ece2" stop-opacity="0.86"/>
+                  <stop offset="100%" stop-color="#dfd5c7" stop-opacity="0.88"/>
+                </linearGradient>
+                <radialGradient id="tea-infusion" cx="50%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.82"/>
+                </radialGradient>
+                <clipPath id="cup-clip-v2">
+                  <path d="M24 34 H80 V51 C80 68, 68 77, 52 77 C36 77, 24 68, 24 51 Z"/>
+                </clipPath>
+              </defs>
+              <!-- Soft saucer shadow -->
+              <ellipse cx="52" cy="83" rx="34" ry="5" fill="#2a221a" opacity="0.08"/>
+              <!-- Delicate mist steam (only during steeping) -->
               <g class="tea-steam">
-                <path d="M36 22 C33 15, 39 11, 36 5" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round"/>
-                <path d="M48 20 C45 12, 51 8, 48 2" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round"/>
-                <path d="M60 22 C57 15, 63 11, 60 5" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round"/>
+                <path d="M40 26 C37 18, 43 13, 40 6" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M52 24 C49 15, 55 10, 52 3" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M64 26 C61 18, 67 13, 64 6" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
               </g>
-              <!-- Tea liquid filling inside cup -->
-              <clipPath id="cup-clip">
-                <path d="M22 30 H70 V45 C70 59, 60 66, 46 66 C32 66, 22 59, 22 45 Z"/>
-              </clipPath>
-              <g clip-path="url(#cup-clip)">
-                <rect class="tea-liquid" x="20" y="34" width="54" height="36" fill="var(--accent)"/>
-                <g class="tea-blossom" transform="translate(46, 42)">
-                  <circle cx="0" cy="-3.5" r="2.6" fill="#ffffff" opacity="0.85"/>
-                  <circle cx="3.3" cy="-1" r="2.6" fill="#ffffff" opacity="0.85"/>
-                  <circle cx="2" cy="2.8" r="2.6" fill="#ffffff" opacity="0.85"/>
-                  <circle cx="-2" cy="2.8" r="2.6" fill="#ffffff" opacity="0.85"/>
-                  <circle cx="-3.3" cy="-1" r="2.6" fill="#ffffff" opacity="0.85"/>
-                  <circle cx="0" cy="0" r="1.8" fill="var(--accent)"/>
+              <!-- Translucent porcelain body -->
+              <path d="M24 34 H80 V51 C80 68, 68 77, 52 77 C36 77, 24 68, 24 51 Z" fill="url(#porcelain-cup)"/>
+              <!-- Rising tea infusion & floating blossom -->
+              <g clip-path="url(#cup-clip-v2)">
+                <rect class="tea-liquid" x="22" y="38" width="60" height="42" fill="url(#tea-infusion)"/>
+                <g class="tea-blossom">
+                  <ellipse cx="0" cy="-4.5" rx="2.6" ry="4" fill="#ffffff" opacity="0.88"/>
+                  <ellipse cx="4.2" cy="-1.4" rx="2.6" ry="4" transform="rotate(72 4.2 -1.4)" fill="#ffffff" opacity="0.88"/>
+                  <ellipse cx="2.6" cy="3.6" rx="2.6" ry="4" transform="rotate(144 2.6 3.6)" fill="#ffffff" opacity="0.88"/>
+                  <ellipse cx="-2.6" cy="3.6" rx="2.6" ry="4" transform="rotate(-144 -2.6 3.6)" fill="#ffffff" opacity="0.88"/>
+                  <ellipse cx="-4.2" cy="-1.4" rx="2.6" ry="4" transform="rotate(-72 -4.2 -1.4)" fill="#ffffff" opacity="0.88"/>
+                  <circle cx="0" cy="0" r="2" fill="#f7d56b"/>
                 </g>
               </g>
-              <!-- Cup body & handle -->
-              <path d="M22 30 H70 V45 C70 59, 60 66, 46 66 C32 66, 22 59, 22 45 Z" stroke="currentColor" stroke-width="1.6" stroke-opacity="0.48"/>
-              <path d="M70 35 C79 35, 81 48, 70 51" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.48"/>
-              <path d="M16 70 H76" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.28"/>
+              <!-- Porcelain highlight & rim -->
+              <path d="M31 40 C30 52, 33 62, 38 68" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>
+              <path d="M24 34 H80 V51 C80 68, 68 77, 52 77 C36 77, 24 68, 24 51 Z" stroke="#8a7a68" stroke-width="1.2" stroke-opacity="0.38"/>
+              <path d="M80 40 C91 40, 93 55, 80 58" stroke="#8a7a68" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.45"/>
+              <ellipse cx="52" cy="80" rx="32" ry="3.5" fill="url(#porcelain-cup)" stroke="#8a7a68" stroke-width="0.9" stroke-opacity="0.3"/>
             </svg>
             <span class="tea-label" id="load-btn-label">冲一杯花茶</span>
           </button>
