@@ -1,5 +1,5 @@
 import { SPECIES, getSpeciesById, loadSpeciesFromManifest } from './species.js';
-import { renderButterfly, DEFAULT_PHYSICS } from './wingPhysics.js';
+import { DEFAULT_PHYSICS } from './wingPhysics.js';
 import { ButterflyController } from './butterflyController.js';
 
 const ART_STYLES = [
@@ -15,8 +15,12 @@ const ART_STYLES = [
 let activeSpecies = SPECIES[0];
 let activeStyle = 'natural';
 let isDark = false;
-const physics = { ...DEFAULT_PHYSICS };
+
 const controller = new ButterflyController();
+controller.physics = { ...DEFAULT_PHYSICS };
+controller.scale = 1.08;
+controller.showHotspot = true;
+controller.artStyle = activeStyle;
 
 const liveCanvas = document.getElementById('live-canvas');
 const liveCtx = liveCanvas.getContext('2d');
@@ -58,6 +62,7 @@ function selectSpecies(id) {
 
 function selectStyle(id) {
   activeStyle = id;
+  controller.artStyle = activeStyle;
   stylePicker.querySelectorAll('.species-chip').forEach((el) => {
     el.classList.toggle('active', el.dataset.style === activeStyle);
   });
@@ -89,7 +94,6 @@ function buildStylePicker() {
   }
 }
 
-// Theme toggle
 themeToggle.addEventListener('click', () => {
   isDark = !isDark;
   document.body.dataset.theme = isDark ? 'dark' : 'light';
@@ -97,6 +101,9 @@ themeToggle.addEventListener('click', () => {
 });
 
 toggleHideCursor.addEventListener('change', applyNativeCursorVisibility);
+togglePollen.addEventListener('change', () => {
+  controller.pollenEnabled = togglePollen.checked;
+});
 
 // Global pointer tracking
 window.addEventListener('pointermove', (e) => {
@@ -175,8 +182,8 @@ dragCard.addEventListener('pointerdown', (e) => {
 
 dragCard.addEventListener('pointermove', (e) => {
   if (!isDraggingCard) return;
-  cardOffsetX = Math.max(-72, Math.min(72, e.clientX - dragStartX));
-  cardOffsetY = Math.max(-44, Math.min(44, e.clientY - dragStartY));
+  cardOffsetX = Math.max(-96, Math.min(96, e.clientX - dragStartX));
+  cardOffsetY = Math.max(-56, Math.min(56, e.clientY - dragStartY));
   dragCard.style.transform = `translate(${cardOffsetX}px, ${cardOffsetY}px)`;
 });
 
@@ -197,55 +204,12 @@ function tick(now) {
   const dt = Math.min(0.05, (now - lastTs) / 1000);
   lastTs = now;
 
-  const state = controller.update(dt, activeSpecies, togglePollen.checked);
-  liveStateText.textContent = state.label;
+  controller.pollenEnabled = togglePollen.checked;
+  const pose = controller.update(dt, activeSpecies);
+  liveStateText.textContent = controller.stateLabel || '悠然漫飞';
 
   liveCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-  // Subtle pollen trail
-  if (togglePollen.checked && state.pollen.length > 0) {
-    for (const p of state.pollen) {
-      const alpha = Math.max(0, 1 - p.age / p.life) * 0.72;
-      liveCtx.save();
-      liveCtx.globalAlpha = alpha;
-      liveCtx.fillStyle = p.color;
-      liveCtx.beginPath();
-      liveCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      liveCtx.fill();
-      liveCtx.restore();
-    }
-  }
-
-  // Soft-dot cursor anchor when hovering interactive targets
-  if (state.dotAlpha > 0.02) {
-    liveCtx.save();
-    liveCtx.globalAlpha = state.dotAlpha;
-    const r = 4.6;
-    const g = liveCtx.createRadialGradient(state.pointerX, state.pointerY, 0, state.pointerX, state.pointerY, r * 2.1);
-    g.addColorStop(0, activeSpecies.swatch || activeSpecies.accent || '#3464b8');
-    g.addColorStop(0.55, `${activeSpecies.swatch || activeSpecies.accent || '#3464b8'}99`);
-    g.addColorStop(1, `${activeSpecies.swatch || activeSpecies.accent || '#3464b8'}00`);
-    liveCtx.fillStyle = g;
-    liveCtx.beginPath();
-    liveCtx.arc(state.pointerX, state.pointerY, r * 2.1, 0, Math.PI * 2);
-    liveCtx.fill();
-    liveCtx.restore();
-  }
-
-  renderButterfly(liveCtx, {
-    x: state.x,
-    y: state.y,
-    scale: 1.05,
-    yaw: state.yaw,
-    pose: state.pose,
-    species: activeSpecies,
-    physics,
-    tiltDeg: state.tiltDeg,
-    showRig: false,
-    showHotspot: false,
-    isDark,
-    artStyle: activeStyle,
-  });
+  controller.render(liveCtx, pose, activeSpecies, isDark);
 
   requestAnimationFrame(tick);
 }
@@ -255,7 +219,7 @@ resizeCanvas();
 applyNativeCursorVisibility();
 buildStylePicker();
 
-loadSpeciesFromManifest('./species/manifest.json').then(() => {
+loadSpeciesFromManifest('./species/').then(() => {
   activeSpecies = SPECIES[0];
   buildSpeciesPicker();
   selectSpecies(activeSpecies.id);
