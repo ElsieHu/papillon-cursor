@@ -416,13 +416,16 @@ export function registerSpeciesList(list) {
  */
 export async function loadSpeciesFromManifest(baseUrl = './species/') {
   try {
-    const res = await fetch(`${baseUrl}manifest.json`, { cache: 'no-store' });
+    const dir = baseUrl.endsWith('manifest.json')
+      ? baseUrl.slice(0, -'manifest.json'.length)
+      : (baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
+    const res = await fetch(`${dir}manifest.json`, { cache: 'no-store' });
     if (!res.ok) return SPECIES;
     const manifest = await res.json();
     const files = Array.isArray(manifest.species) ? manifest.species : [];
     const loaded = [];
     for (const file of files) {
-      const r = await fetch(`${baseUrl}${file}`, { cache: 'no-store' });
+      const r = await fetch(`${dir}${file}`, { cache: 'no-store' });
       if (r.ok) loaded.push(await r.json());
     }
     if (loaded.length > 0) {
