@@ -41,7 +41,7 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
   <key>CFBundleExecutable</key>
   <string>Papillon</string>
   <key>CFBundleIconFile</key>
-  <string>AppIcon</string>
+  <string>AppIcon.icns</string>
   <key>CFBundleIdentifier</key>
   <string>com.papillon.cursor</string>
   <key>CFBundleName</key>
@@ -49,9 +49,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
   <key>CFBundleDisplayName</key>
   <string>Papillon</string>
   <key>CFBundleVersion</key>
-  <string>1.0.0</string>
+  <string>1.0.1</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.0</string>
+  <string>1.0.1</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>
@@ -63,5 +63,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 </dict>
 </plist>
 EOF
+
+# Refresh Finder / LaunchServices icon metadata so the custom icon always shows immediately
+touch "$APP_DIR"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP_DIR" >/dev/null 2>&1 || true
 
 echo "Done! Built: $APP_DIR"

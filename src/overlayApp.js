@@ -1,4 +1,4 @@
-import { SPECIES, getSpeciesById, registerSpeciesList } from './species.js';
+import { SPECIES, getSpeciesById, registerSpeciesList, loadSpeciesFromManifest } from './species.js';
 import { ButterflyController } from './butterflyController.js';
 
 const canvas = document.getElementById('overlay-canvas');
@@ -10,6 +10,7 @@ const controller = new ButterflyController();
 controller.showHotspot = false;
 controller.pollenEnabled = true;
 
+let desiredSpeciesId = SPECIES[0].id;
 let activeSpecies = SPECIES[0];
 let paused = false;
 let isDark = false;
@@ -45,11 +46,15 @@ window.PapillonBridge = {
     controller.notifyKeystroke(activeSpecies);
   },
   setSpecies(id) {
+    desiredSpeciesId = id;
     activeSpecies = getSpeciesById(id);
+  },
+  setArtStyle(styleId) {
+    controller.artStyle = styleId || 'natural';
   },
   loadCustomSpecies(list) {
     registerSpeciesList(list);
-    activeSpecies = getSpeciesById(activeSpecies.id);
+    activeSpecies = getSpeciesById(desiredSpeciesId);
   },
   setScale(scale) {
     controller.scale = Math.max(0.5, Math.min(2.2, Number(scale) || 1.0));
@@ -58,7 +63,10 @@ window.PapillonBridge = {
     controller.followSpeed = Math.max(0.35, Math.min(3.0, Number(speed) || 1.0));
   },
   setDotScale(dotScale) {
-    controller.dotScale = Math.max(0.6, Math.min(2.6, Number(dotScale) || 1.0));
+    controller.dotScale = Math.max(0.6, Math.min(5.0, Number(dotScale) || 1.0));
+  },
+  setIBeamScale(ibeamScale) {
+    controller.ibeamScale = Math.max(0.6, Math.min(2.8, Number(ibeamScale) || 1.0));
   },
   setPollen(enabled) {
     controller.pollenEnabled = Boolean(enabled);
@@ -91,5 +99,13 @@ function tick(now) {
   }
   requestAnimationFrame(tick);
 }
+
+// Auto-load bundled species manifest immediately, then notify native host that Bridge is ready
+loadSpeciesFromManifest('./species/').then(() => {
+  activeSpecies = getSpeciesById(desiredSpeciesId);
+  if (window.webkit?.messageHandlers?.papillonOverlayReady) {
+    window.webkit.messageHandlers.papillonOverlayReady.postMessage({ ready: true });
+  }
+});
 
 requestAnimationFrame(tick);
