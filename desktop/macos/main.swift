@@ -275,13 +275,14 @@ final class SystemCapeManager {
             ctx.scaleBy(x: scale, y: -scale)
 
             let path = CGMutablePath()
-            path.move(to: CGPoint(x: 4.0, y: 3.0))
-            path.addLine(to: CGPoint(x: 4.0, y: 18.8))
-            path.addLine(to: CGPoint(x: 7.7, y: 15.2))
-            path.addLine(to: CGPoint(x: 10.3, y: 20.6))
-            path.addLine(to: CGPoint(x: 12.6, y: 19.5))
-            path.addLine(to: CGPoint(x: 10.0, y: 14.1))
-            path.addLine(to: CGPoint(x: 15.2, y: 14.1))
+            // Authentic Apple macOS arrow proportions (pointing up-left ↖, tip at (4, 3))
+            path.move(to: CGPoint(x: 4.0, y: 2.5))
+            path.addLine(to: CGPoint(x: 4.0, y: 17.6))
+            path.addLine(to: CGPoint(x: 7.5, y: 14.2))
+            path.addLine(to: CGPoint(x: 10.0, y: 19.6))
+            path.addLine(to: CGPoint(x: 12.1, y: 18.6))
+            path.addLine(to: CGPoint(x: 9.6, y: 13.2))
+            path.addLine(to: CGPoint(x: 14.6, y: 13.0))
             path.closeSubpath()
 
             // Soft macOS drop shadow
@@ -304,34 +305,13 @@ final class SystemCapeManager {
         return (out, size, hot)
     }
 
-    /// Restores genuine macOS system cursors by removing all custom global registrations
-    /// from WindowServer (falling back to framework PDFs only if removal API is unavailable).
+    /// Restores genuine macOS system cursors cleanly into WindowServer.
     func restoreDefaults() {
-        guard let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self) else {
+        guard let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self),
+              let registerFn = loadSymbol("CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFn.self) else {
             return
         }
         let cid = getMainConn()
-
-        if let removeFn = loadSymbol("CGSRemoveRegisteredCursor", as: CGSRemoveRegisteredCursorFn.self) {
-            for key in managedCursorKeys {
-                _ = key.withCString { cName in
-                    removeFn(cid, cName, true)
-                }
-            }
-            if let unregisterAll = loadSymbol("CoreCursorUnregisterAll", as: CoreCursorUnregisterAllFn.self) {
-                unregisterAll(cid)
-            }
-            if let setCursor = loadSymbol("CoreCursorSet", as: CoreCursorSetFn.self) {
-                _ = setCursor(cid, 0)
-            }
-            NSCursor.arrow.set()
-            isApplied = false
-            return
-        }
-
-        guard let registerFn = loadSymbol("CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFn.self) else {
-            return
-        }
 
         let arrow = makeClassicMacArrow()
         let pointing = loadSystemPDFCursor(folder: "macos27/pointinghand") ?? loadSystemPDFCursor(folder: "pointinghand") ?? arrow
