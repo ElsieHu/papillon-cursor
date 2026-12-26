@@ -15,6 +15,7 @@ const ART_STYLES = [
 let activeSpecies = SPECIES[0];
 let activeStyle = 'natural';
 let isDark = false;
+let isDraggingToken = false;
 
 const controller = new ButterflyController();
 controller.physics = { ...DEFAULT_PHYSICS };
@@ -33,12 +34,12 @@ const themeLabel = document.getElementById('theme-label');
 const toggleHideCursor = document.getElementById('toggle-hide-cursor');
 const togglePollen = document.getElementById('toggle-pollen');
 const liveStateText = document.getElementById('live-state-text');
-const btnTestClick = document.getElementById('btn-test-click');
+
 const btnTestTwirl = document.getElementById('btn-test-twirl');
 const btnTestLoading = document.getElementById('btn-test-loading');
+const loadBtnLabel = document.getElementById('load-btn-label');
 const poetryInput = document.getElementById('poetry-input');
 const scrollBox = document.getElementById('scroll-box');
-const dragCard = document.getElementById('drag-petal');
 
 function resizeCanvas() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -49,6 +50,15 @@ function resizeCanvas() {
 
 function applyNativeCursorVisibility() {
   document.documentElement.classList.toggle('hide-native-cursor', toggleHideCursor.checked);
+}
+
+function detectHoverContext(target) {
+  if (!target || typeof target.closest !== 'function') return 'default';
+  const el = target.closest('[data-cursor]');
+  if (el) return el.dataset.cursor || 'default';
+  if (target.closest('textarea, input[type="text"]')) return 'text';
+  if (target.closest('button, a, label')) return 'pointer';
+  return 'default';
 }
 
 function selectSpecies(id) {
@@ -94,6 +104,24 @@ function buildStylePicker() {
   }
 }
 
+function buildFieldGuideList() {
+  scrollBox.innerHTML = '';
+  for (const sp of SPECIES) {
+    const row = document.createElement('div');
+    row.className = 'field-row';
+    row.dataset.cursor = 'pointer';
+    row.innerHTML = `
+      <span class="field-dot" style="background:${sp.swatch || sp.accent}"></span>
+      <div class="field-info">
+        <strong>${sp.name}</strong>
+        <span>${sp.desc || sp.latin}</span>
+      </div>
+    `;
+    row.addEventListener('click', () => selectSpecies(sp.id));
+    scrollBox.appendChild(row);
+  }
+}
+
 themeToggle.addEventListener('click', () => {
   isDark = !isDark;
   document.body.dataset.theme = isDark ? 'dark' : 'light';
@@ -105,100 +133,148 @@ togglePollen.addEventListener('change', () => {
   controller.pollenEnabled = togglePollen.checked;
 });
 
-// Global pointer tracking
+// Global pointer tracking (using exact ButterflyController API!)
 window.addEventListener('pointermove', (e) => {
-  controller.onPointerMove(e.clientX, e.clientY, e.target);
+  controller.setHoverContext(detectHoverContext(e.target));
+  controller.setTarget(e.clientX, e.clientY, isDraggingToken || (e.buttons & 1) === 1);
 }, { passive: true });
 
 window.addEventListener('pointerdown', (e) => {
+  controller.setTarget(e.clientX, e.clientY, false);
   if (e.button === 2) {
-    controller.onTwirl(e.clientX, e.clientY, activeSpecies);
+    controller.triggerTwirl(activeSpecies);
     return;
   }
-  controller.onPointerDown(e.clientX, e.clientY, activeSpecies, e.target);
+  controller.triggerClick(activeSpecies);
 });
 
-window.addEventListener('pointerup', () => controller.onPointerUp());
+window.addEventListener('pointerup', (e) => {
+  controller.setTarget(e.clientX, e.clientY, false);
+});
 
-window.addEventListener('dblclick', (e) => {
-  controller.onTwirl(e.clientX, e.clientY, activeSpecies);
+window.addEventListener('dblclick', () => {
+  controller.triggerTwirl(activeSpecies);
 });
 
 window.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  controller.onTwirl(e.clientX, e.clientY, activeSpecies);
+  controller.triggerTwirl(activeSpecies);
 });
 
 window.addEventListener('wheel', (e) => {
-  controller.onWheel(e.deltaY);
+  controller.notifyScroll(e.deltaY);
 }, { passive: true });
 
-// Precision click dots
-const precisionDots = document.querySelectorAll('#precision-row .micro-dot');
+// 1. Starlight Click Buds
+const starBuds = document.querySelectorAll('#precision-row .star-bud');
 const precisionStatus = document.getElementById('precision-status');
-precisionDots.forEach((dot) => {
-  dot.addEventListener('click', () => {
-    dot.classList.toggle('lit');
-    const count = document.querySelectorAll('#precision-row .micro-dot.lit').length;
-    precisionStatus.textContent = `${count} / ${precisionDots.length}`;
+starBuds.forEach((bud) => {
+  bud.addEventListener('click', () => {
+    bud.classList.toggle('lit');
+    const count = document.querySelectorAll('#precision-row .star-bud.lit').length;
+    precisionStatus.textContent = `${count} / ${starBuds.length}`;
   });
 });
 
-btnTestClick.addEventListener('click', (e) => {
-  controller.onPointerDown(e.clientX, e.clientY, activeSpecies, btnTestClick);
-  setTimeout(() => controller.onPointerUp(), 90);
+btnTestTwirl.addEventListener('click', () => {
+  controller.triggerTwirl(activeSpecies);
 });
 
-btnTestTwirl.addEventListener('click', (e) => {
-  controller.onTwirl(e.clientX, e.clientY, activeSpecies);
-});
-
-btnTestLoading.addEventListener('click', () => {
-  controller.triggerLoading(2.8);
-});
-
+// 2. Notepad Typing
 poetryInput.addEventListener('input', () => {
-  controller.onKeyTap();
+  controller.notifyKeystroke(activeSpecies);
 });
 
+// 3. Scroll Field Guide
 scrollBox.addEventListener('wheel', (e) => {
-  controller.onWheel(e.deltaY);
+  controller.notifyScroll(e.deltaY);
 }, { passive: true });
 
-// Draggable card
-let isDraggingCard = false;
+// 4. Intuitive Drag Token -> Drop Slot
+const dragArena = document.getElementById('drag-arena');
+const dragToken = document.getElementById('drag-token');
+const dropSlot = document.getElementById('drop-slot');
+const dropSlotLabel = document.getElementById('drop-slot-label');
+const dragBadge = document.getElementById('drag-badge');
+
 let dragStartX = 0;
 let dragStartY = 0;
-let cardOffsetX = 0;
-let cardOffsetY = 0;
+let tokenDX = 0;
+let tokenDY = 0;
+let baseDX = 0;
+let baseDY = 0;
 
-dragCard.addEventListener('pointerdown', (e) => {
-  isDraggingCard = true;
-  dragStartX = e.clientX - cardOffsetX;
-  dragStartY = e.clientY - cardOffsetY;
-  dragCard.classList.add('dragging');
-  dragCard.setPointerCapture(e.pointerId);
-});
-
-dragCard.addEventListener('pointermove', (e) => {
-  if (!isDraggingCard) return;
-  cardOffsetX = Math.max(-96, Math.min(96, e.clientX - dragStartX));
-  cardOffsetY = Math.max(-56, Math.min(56, e.clientY - dragStartY));
-  dragCard.style.transform = `translate(${cardOffsetX}px, ${cardOffsetY}px)`;
-});
-
-function releaseDragCard() {
-  if (!isDraggingCard) return;
-  isDraggingCard = false;
-  dragCard.classList.remove('dragging');
-  cardOffsetX = 0;
-  cardOffsetY = 0;
-  dragCard.style.transform = '';
+function isOverDropSlot() {
+  const tRect = dragToken.getBoundingClientRect();
+  const sRect = dropSlot.getBoundingClientRect();
+  const cx = tRect.left + tRect.width * 0.5;
+  const cy = tRect.top + tRect.height * 0.5;
+  return cx >= sRect.left - 12 && cx <= sRect.right + 12 && cy >= sRect.top - 12 && cy <= sRect.bottom + 12;
 }
-dragCard.addEventListener('pointerup', releaseDragCard);
-dragCard.addEventListener('pointercancel', releaseDragCard);
 
-// Animation loop
+dragToken.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  isDraggingToken = true;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  baseDX = tokenDX;
+  baseDY = tokenDY;
+  dragToken.classList.add('dragging');
+  dragToken.setPointerCapture(e.pointerId);
+  controller.setTarget(e.clientX, e.clientY, true);
+});
+
+dragToken.addEventListener('pointermove', (e) => {
+  if (!isDraggingToken) return;
+  const arenaRect = dragArena.getBoundingClientRect();
+  const maxX = Math.max(80, arenaRect.width * 0.58);
+  const maxY = Math.max(44, arenaRect.height * 0.36);
+  tokenDX = Math.max(-40, Math.min(maxX, baseDX + (e.clientX - dragStartX)));
+  tokenDY = Math.max(-maxY, Math.min(maxY, baseDY + (e.clientY - dragStartY)));
+  dragToken.style.transform = `translate(${tokenDX}px, ${tokenDY}px)`;
+
+  const over = isOverDropSlot();
+  dropSlot.classList.toggle('over', over);
+  controller.setTarget(e.clientX, e.clientY, true);
+});
+
+function endTokenDrag(e) {
+  if (!isDraggingToken) return;
+  isDraggingToken = false;
+  dragToken.classList.remove('dragging');
+  const landed = isOverDropSlot();
+  dropSlot.classList.remove('over');
+  dropSlot.classList.toggle('landed', landed);
+  if (landed) {
+    dropSlotLabel.textContent = '✓ 已落定';
+    dragBadge.textContent = '再拖回来试试';
+    controller.spawnPollen(e.clientX, e.clientY, activeSpecies, 6, 1.1);
+  } else {
+    tokenDX = 0;
+    tokenDY = 0;
+    dragToken.style.transform = '';
+    dropSlotLabel.textContent = '落点';
+    dragBadge.textContent = '拖动滑块至虚线框';
+  }
+  controller.setTarget(e.clientX, e.clientY, false);
+}
+dragToken.addEventListener('pointerup', endTokenDrag);
+dragToken.addEventListener('pointercancel', endTokenDrag);
+
+// 6. Orbit Loading Button
+let loadTimer = null;
+btnTestLoading.addEventListener('click', () => {
+  controller.triggerLoading(3.0);
+  btnTestLoading.classList.add('loading');
+  loadBtnLabel.textContent = '盘旋加载中…';
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => {
+    btnTestLoading.classList.remove('loading');
+    loadBtnLabel.textContent = '触发加载';
+  }, 3000);
+});
+
+// Animation Loop
 let lastTs = performance.now();
 function tick(now) {
   const dt = Math.min(0.05, (now - lastTs) / 1000);
@@ -222,9 +298,11 @@ buildStylePicker();
 loadSpeciesFromManifest('./species/').then(() => {
   activeSpecies = SPECIES[0];
   buildSpeciesPicker();
+  buildFieldGuideList();
   selectSpecies(activeSpecies.id);
 }).catch(() => {
   buildSpeciesPicker();
+  buildFieldGuideList();
   selectSpecies(activeSpecies.id);
 });
 
