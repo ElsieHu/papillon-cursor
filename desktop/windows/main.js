@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, screen, shell, nativeImage, protocol, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, screen, shell, nativeImage, nativeTheme, protocol, ipcMain, dialog } = require('electron');
 const { execFile, execFileSync, spawn } = require('child_process');
 const https = require('https');
 const os = require('os');
@@ -678,22 +678,39 @@ async function checkForUpdatesWindows(interactive = false) {
   if (winAsset && res.response === 0) {
     const targetExe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
     const tmpExe = path.join(os.tmpdir(), `Papillon-update-${Date.now()}.exe`);
-    const batPath = path.join(os.tmpdir(), `papillon-updater-${Date.now()}.bat`);
+    const psPath = path.join(os.tmpdir(), `papillon-updater-${Date.now()}.ps1`);
     try {
       await downloadFileWithRedirects(winAsset.browser_download_url, tmpExe);
-      const bat = [
-        '@echo off',
-        'timeout /t 2 /nobreak >nul',
-        `:retry`,
-        `move /y "${tmpExe}" "${targetExe}" >nul 2>&1`,
-        'if errorlevel 1 (timeout /t 1 /nobreak >nul & goto retry)',
-        `start "" "${targetExe}"`,
-        `del "%~f0"`,
+      const escPS = (p) => String(p).replace(/'/g, "''");
+      // Silent PowerShell updater: works across drives (Copy-Item -Force) with strict 15-try cap (NEVER infinite loop!)
+      const psUpdater = [
+        `$src = '${escPS(tmpExe)}'`,
+        `$dst = '${escPS(targetExe)}'`,
+        'Start-Sleep -Seconds 2',
+        '$ok = $false',
+        'for ($i = 0; $i -lt 15; $i++) {',
+        '  try {',
+        '    Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop',
+        '    $ok = $true',
+        '    break',
+        '  } catch {',
+        '    Start-Sleep -Seconds 1',
+        '  }',
+        '}',
+        'if ($ok) {',
+        '  Remove-Item -LiteralPath $src -Force -ErrorAction SilentlyContinue',
+        '  Start-Process -FilePath $dst',
+        '} else {',
+        '  Start-Process -FilePath $src',
+        '}',
+        'Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue',
       ].join('\r\n');
-      fs.writeFileSync(batPath, bat, 'utf8');
+      fs.writeFileSync(psPath, psUpdater, 'utf8');
       restoreWindowsCursors(true);
       isQuitting = true;
-      const child = spawn('cmd.exe', ['/c', batPath], {
+      const child = spawn('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', psPath,
+      ], {
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
