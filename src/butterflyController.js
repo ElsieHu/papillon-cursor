@@ -1625,8 +1625,8 @@ export class ButterflyController {
 
     if (!this.showHotspot || this.reticleOpacity < 0.015) return;
 
-    // Active reticle fades out cleanly into the resting emblem when resting!
-    const activeAlpha = this.reticleOpacity * (1 - this.restBlend * 0.85);
+    // Active reticle fades out cleanly to 0 when resting (matching desktop native idle hide!)
+    const activeAlpha = this.reticleOpacity * Math.max(0, 1 - this.restBlend * 1.15);
     if (activeAlpha < 0.015) return;
 
     ctx.save();
@@ -1634,8 +1634,10 @@ export class ButterflyController {
 
     const ds = Math.max(0.6, Math.min(5.0, this.dotScale || 1.0));
     const is = Math.max(0.6, Math.min(2.5, this.ibeamScale || 1.0));
+    const us = Math.max(0.85, Math.min(1.6, Math.sqrt(ds)));
+    const hctx = this.loadingTimer > 0 ? 'wait' : (this.isDragging && this.hoverContext === 'grab' ? 'grabbing' : this.hoverContext);
 
-    if (this.hoverContext === 'text') {
+    if (hctx === 'text') {
       const h = 10.5 * is;
       const grad = ctx.createLinearGradient(tx, ty - h, tx, ty + h);
       grad.addColorStop(0, `${tint}00`);
@@ -1651,6 +1653,109 @@ export class ButterflyController {
       ctx.moveTo(tx, ty - h);
       ctx.lineTo(tx, ty + h);
       ctx.stroke();
+    } else if (hctx === 'wait') {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(now * 4.2);
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 2.0 * us;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = tint;
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.2 * us, 0, Math.PI * 1.35);
+      ctx.stroke();
+      ctx.restore();
+    } else if (hctx === 'resize-ew' || hctx === 'resize-ns' || hctx === 'resize-nwse' || hctx === 'resize-nesw') {
+      const angMap = { 'resize-ew': 0, 'resize-ns': Math.PI * 0.5, 'resize-nwse': Math.PI * 0.25, 'resize-nesw': -Math.PI * 0.25 };
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(angMap[hctx]);
+      const L = 10.0 * us;
+      const ah = 3.8 * us;
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 1.85 * us;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = tint;
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.moveTo(-L, 0); ctx.lineTo(L, 0);
+      ctx.moveTo(-L + ah, -ah); ctx.lineTo(-L, 0); ctx.lineTo(-L + ah, ah);
+      ctx.moveTo(L - ah, -ah); ctx.lineTo(L, 0); ctx.lineTo(L - ah, ah);
+      ctx.stroke();
+      ctx.restore();
+    } else if (hctx === 'zoom-in' || hctx === 'zoom-out') {
+      ctx.save();
+      ctx.translate(tx, ty);
+      const r = 7.4 * us;
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 1.75 * us;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = tint;
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.stroke();
+      const m = 3.3 * us;
+      ctx.beginPath();
+      ctx.moveTo(-m, 0); ctx.lineTo(m, 0);
+      if (hctx === 'zoom-in') {
+        ctx.moveTo(0, -m); ctx.lineTo(0, m);
+      }
+      ctx.stroke();
+      ctx.restore();
+    } else if (hctx === 'grab' || hctx === 'grabbing') {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.scale(us, us);
+      ctx.shadowColor = tint;
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = isDark ? '#f7f5f0' : '#fffdf9';
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 1.45;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      if (hctx === 'grabbing') {
+        // Warm closed rounded hand
+        ctx.beginPath();
+        ctx.roundRect(-6.2, -4.4, 12.4, 9.8, 4.4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-2.2, -4.2); ctx.lineTo(-2.2, -0.5);
+        ctx.moveTo(0.8, -4.2);  ctx.lineTo(0.8, -0.5);
+        ctx.moveTo(3.5, -3.8);  ctx.lineTo(3.5, -0.8);
+        ctx.stroke();
+      } else {
+        // Warm open rounded hand
+        ctx.beginPath();
+        ctx.roundRect(-6.2, -1.8, 12.4, 8.6, 4.0);
+        ctx.fill();
+        ctx.stroke();
+        for (const [fx, fy, fh] of [[-4.4, -7.0, 5.8], [-1.5, -8.2, 6.8], [1.4, -7.8, 6.4], [4.1, -6.2, 5.2]]) {
+          ctx.beginPath();
+          ctx.roundRect(fx - 1.15, fy, 2.3, fh, 1.15);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    } else if (hctx === 'pointer') {
+      const ringR = 7.4 * ds;
+      ctx.save();
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 1.5 * Math.sqrt(ds);
+      ctx.shadowColor = tint;
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.arc(tx, ty, ringR, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = tint;
+      ctx.beginPath();
+      ctx.arc(tx, ty, 2.3 * Math.sqrt(ds), 0, TAU);
+      ctx.fill();
+      ctx.restore();
     } else {
       const outerR = (11.5 + breathe * 1.1) * this.reticleScale * ds;
       const mist = ctx.createRadialGradient(tx, ty, 0, tx, ty, outerR);

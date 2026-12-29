@@ -313,17 +313,17 @@ body {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
 }
 
-/* Open Hairline-Divided Airy Garden Mist Grid (ZERO backdrop-filter, ZERO scroll flicker!) */
+/* Open Hairline-Divided Airy Garden Mist Grid (Balanced 4x2, ZERO scroll flicker!) */
 .mist-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-auto-rows: minmax(240px, 1fr);
   border-top: 1px solid var(--border);
   border-left: 1px solid var(--border);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   .mist-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -730,4 +730,126 @@ body {
   accent-color: var(--accent);
   width: 14px;
   height: 14px;
+}
+
+/* 5. Serene Open Rest Spot (zero conflict with 7 art-style resting toys) */
+.perch-open-spot {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.35s ease;
+}
+
+.perch-card.resting .perch-open-spot {
+  opacity: 0.18;
+}
+
+.perch-pulse-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.2px solid var(--accent);
+  opacity: 0.32;
+  animation: perchBreathe 2.8s ease-in-out infinite;
+}
+
+.perch-center-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+@keyframes perchBreathe {
+  0%, 100% { transform: scale(0.86); opacity: 0.22; }
+  50% { transform: scale(1.16); opacity: 0.45; }
+}
+
+/* 7. Interactive Resizable Specimen Frame (4-axis resize handles) */
+.specimen-frame {
+  position: relative;
+  width: 132px;
+  height: 92px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  transition: border-color 0.15s ease;
+}
+
+.specimen-frame:hover {
+  border-color: color-mix(in srgb, var(--accent) 72%, var(--border));
+}
+
+.specimen-mat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.specimen-latin {
+  font-family: "Cormorant Garamond", "Noto Serif SC", serif;
+  font-style: italic;
+  font-size: 16px;
+  color: var(--ink);
+  opacity: 0.85;
+}
+
+.specimen-dim {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.rh {
+  position: absolute;
+  z-index: 3;
+}
+.rh-n  { top: -5px; left: 10px; right: 10px; height: 10px; }
+.rh-s  { bottom: -5px; left: 10px; right: 10px; height: 10px; }
+.rh-e  { right: -5px; top: 10px; bottom: 10px; width: 10px; }
+.rh-w  { left: -5px; top: 10px; bottom: 10px; width: 10px; }
+.rh-nw { top: -6px; left: -6px; width: 12px; height: 12px; }
+.rh-ne { top: -6px; right: -6px; width: 12px; height: 12px; }
+.rh-sw { bottom: -6px; left: -6px; width: 12px; height: 12px; }
+.rh-se { bottom: -6px; right: -6px; width: 12px; height: 12px; }
+
+/* 8. Interactive Wing-Vein Zoom Specimen */
+.zoom-lens {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  border-radius: 50%;
+  width: 124px;
+  height: 124px;
+  padding: 0;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.zoom-lens:hover {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--border));
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.zoom-wing-svg {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.zoom-lens.zoomed .zoom-wing-svg {
+  transform: scale(1.75) translate(-6px, 4px);
 }

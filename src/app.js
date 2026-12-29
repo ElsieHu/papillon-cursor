@@ -481,6 +481,83 @@ btnResetTea.addEventListener('click', () => {
   btnResetTea.hidden = true;
 });
 
+// 7. Interactive Resizable Specimen Frame (4-Axis Soft Resize Arrows!)
+const specimenFrame = document.getElementById('specimen-frame');
+const frameDim = document.getElementById('frame-dim');
+const btnResetFrame = document.getElementById('btn-reset-frame');
+let frameW = 132;
+let frameH = 92;
+let resizingDir = null;
+let resizeStartX = 0;
+let resizeStartY = 0;
+let resizeInitW = 132;
+let resizeInitH = 92;
+
+function applyFrameSize() {
+  if (!specimenFrame) return;
+  specimenFrame.style.width = `${Math.round(frameW)}px`;
+  specimenFrame.style.height = `${Math.round(frameH)}px`;
+  if (frameDim) frameDim.textContent = `${Math.round(frameW)} × ${Math.round(frameH)}`;
+  if (btnResetFrame) btnResetFrame.hidden = (Math.abs(frameW - 132) < 2 && Math.abs(frameH - 92) < 2);
+}
+
+if (specimenFrame) {
+  specimenFrame.querySelectorAll('.rh').forEach((handle) => {
+    handle.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      resizingDir = handle.dataset.dir;
+      resizeStartX = e.clientX;
+      resizeStartY = e.clientY;
+      resizeInitW = frameW;
+      resizeInitH = frameH;
+      handle.setPointerCapture(e.pointerId);
+      controller.setHoverContext(handle.dataset.cursor);
+      controller.setTarget(e.clientX, e.clientY, true);
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!resizingDir) return;
+      const dx = e.clientX - resizeStartX;
+      const dy = e.clientY - resizeStartY;
+      if (resizingDir.includes('e')) frameW = Math.max(76, Math.min(200, resizeInitW + dx * 1.4));
+      if (resizingDir.includes('w')) frameW = Math.max(76, Math.min(200, resizeInitW - dx * 1.4));
+      if (resizingDir.includes('s')) frameH = Math.max(58, Math.min(148, resizeInitH + dy * 1.4));
+      if (resizingDir.includes('n')) frameH = Math.max(58, Math.min(148, resizeInitH - dy * 1.4));
+      applyFrameSize();
+      controller.setHoverContext(handle.dataset.cursor);
+      controller.setTarget(e.clientX, e.clientY, true);
+    });
+    const stopResize = (e) => {
+      if (!resizingDir) return;
+      resizingDir = null;
+      controller.setTarget(e.clientX, e.clientY, false);
+    };
+    handle.addEventListener('pointerup', stopResize);
+    handle.addEventListener('pointercancel', stopResize);
+  });
+}
+
+if (btnResetFrame) {
+  btnResetFrame.addEventListener('click', () => {
+    frameW = 132;
+    frameH = 92;
+    applyFrameSize();
+  });
+}
+
+// 8. Interactive Wing-Vein Zoom Specimen (Zoom-In / Zoom-Out Soft Cursors!)
+const zoomSpecimen = document.getElementById('zoom-specimen');
+const zoomHint = document.getElementById('zoom-hint');
+let isZoomed = false;
+if (zoomSpecimen) {
+  zoomSpecimen.addEventListener('click', () => {
+    isZoomed = !isZoomed;
+    zoomSpecimen.classList.toggle('zoomed', isZoomed);
+    zoomSpecimen.dataset.cursor = isZoomed ? 'zoom-out' : 'zoom-in';
+    controller.setHoverContext(zoomSpecimen.dataset.cursor);
+    if (zoomHint) zoomHint.textContent = isZoomed ? '再次点击还原' : '点击放大细看翅脉';
+  });
+}
+
 // Animation Loop
 let lastTs = performance.now();
 function tick(now) {
