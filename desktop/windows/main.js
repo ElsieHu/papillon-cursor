@@ -11,6 +11,13 @@ let isQuitting = false;
 let tray = null;
 let mouseTimer = null;
 let cursorSyncTimer = null;
+let fsMonitorProc = null;
+let winIsTrueFullscreen = false;
+let winOSCursorVisible = true;
+let winHiddenByFS = false;
+let lastWinMouseX = -9999;
+let lastWinMouseY = -9999;
+let winMouseIdleSince = Date.now();
 
 let speciesList = [];
 let currentSpeciesId = 'helena';
@@ -489,7 +496,7 @@ function pushStateToSettingsWindow() {
     pollenEnabled,
     isPaused,
     launchAtLogin: app.getLoginItemSettings().openAtLogin,
-    appVersion: app.getVersion() || '1.3.0',
+    appVersion: app.getVersion() || '1.3.1',
   };
   settingsWin.webContents
     .executeJavaScript(`window.SettingsBridge?.setState(${JSON.stringify(payload)});`)
@@ -732,6 +739,100 @@ async function checkForUpdatesWindows(interactive = false) {
   }
 }
 
+function startWindowsFullscreenMonitor() {
+  if (process.platform !== 'win32' || fsMonitorProc) return;
+  try {
+    const psCode = `
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class PapillonFS {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int x, y; }
+  [StructLayout(LayoutKind.Sequential)] public struct CURSORINFO { public int cbSize; public int flags; public IntPtr hCursor; public POINT pt; }
+  [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+  [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint dwFlags);
+  [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+  [DllImport("user32.dll")] public static extern bool GetCursorInfo(ref CURSORINFO pci);
+  [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
+  [DllImport("user32.dll")] public static extern IntPtr GetDesktopWindow();
+
+  public static string Poll() {
+    bool isFS = false;
+    IntPtr fg = GetForegroundWindow();
+    if (fg != IntPtr.Zero && fg != GetShellWindow() && fg != GetDesktopWindow()) {
+      RECT r;
+      if (GetWindowRect(fg, out r)) {
+        IntPtr mon = MonitorFromWindow(fg, 2);
+        MONITORINFO mi = new MONITORINFO();
+        mi.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
+        if (GetMonitorInfo(mon, ref mi)) {
+          if (r.Left <= mi.rcMonitor.Left + 2 && r.Top <= mi.rcMonitor.Top + 2 &&
+              r.Right >= mi.rcMonitor.Right - 2 && r.Bottom >= mi.rcMonitor.Bottom - 2) {
+            isFS = true;
+          }
+        }
+      }
+    }
+    CURSORINFO ci = new CURSORINFO();
+    ci.cbSize = Marshal.SizeOf(typeof(CURSORINFO));
+    bool curVis = true;
+    if (GetCursorInfo(ref ci)) { curVis = (ci.flags & 1) != 0; }
+    return (isFS ? "1" : "0") + " " + (curVis ? "1" : "0");
+  }
+}
+"@
+$last = ""
+while ($true) {
+  try {
+    $st = [PapillonFS]::Poll()
+    if ($st -ne $last) {
+      [Console]::Out.WriteLine($st)
+      [Console]::Out.Flush()
+      $last = $st
+    }
+  } catch {}
+  Start-Sleep -Milliseconds 400
+}
+`;
+    const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCode], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      windowsHide: true,
+    });
+    fsMonitorProc = proc;
+    let buf = '';
+    proc.stdout.on('data', (chunk) => {
+      buf += chunk.toString('utf8');
+      const lines = buf.split(/\r?\n/);
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length === 2) {
+          winIsTrueFullscreen = parts[0] === '1';
+          winOSCursorVisible = parts[1] === '1';
+        }
+      }
+    });
+    proc.on('exit', () => {
+      if (fsMonitorProc === proc) fsMonitorProc = null;
+    });
+    proc.on('error', () => {
+      if (fsMonitorProc === proc) fsMonitorProc = null;
+    });
+  } catch {
+    // Non-fatal: butterfly still runs normally without fullscreen auto-hide
+  }
+}
+
+function stopWindowsFullscreenMonitor() {
+  if (fsMonitorProc) {
+    try { fsMonitorProc.kill(); } catch {}
+    fsMonitorProc = null;
+  }
+}
+
 function createOverlayWindow() {
   const primary = screen.getPrimaryDisplay();
   const { x, y, width, height } = primary.bounds;
@@ -774,6 +875,28 @@ function createOverlayWindow() {
   mouseTimer = setInterval(() => {
     if (isPaused || !overlayWin || overlayWin.isDestroyed()) return;
     const pt = screen.getCursorScreenPoint();
+    const now = Date.now();
+    if (Math.hypot(pt.x - lastWinMouseX, pt.y - lastWinMouseY) > 2.0) {
+      lastWinMouseX = pt.x;
+      lastWinMouseY = pt.y;
+      winMouseIdleSince = now;
+      if (winHiddenByFS) {
+        winHiddenByFS = false;
+        try { overlayWin.setOpacity(1.0); } catch {}
+      }
+    }
+
+    const shouldHideFS = winIsTrueFullscreen && (!winOSCursorVisible || (now - winMouseIdleSince) >= 2500);
+    if (shouldHideFS && !winHiddenByFS) {
+      winHiddenByFS = true;
+      try { overlayWin.setOpacity(0.0); } catch {}
+      return;
+    } else if (!shouldHideFS && winHiddenByFS) {
+      winHiddenByFS = false;
+      try { overlayWin.setOpacity(1.0); } catch {}
+    }
+    if (winHiddenByFS) return;
+
     const disp = screen.getDisplayNearestPoint(pt);
     const bounds = disp.bounds;
     const winBounds = overlayWin.getBounds();
@@ -784,6 +907,8 @@ function createOverlayWindow() {
     const ly = pt.y - bounds.y;
     evalJS(`window.PapillonBridge?.setMouse(${lx.toFixed(1)},${ly.toFixed(1)},false);`);
   }, 16);
+
+  startWindowsFullscreenMonitor();
 }
 
 function rebuildTrayMenu() {
@@ -953,13 +1078,16 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   isQuitting = true;
   if (mouseTimer) clearInterval(mouseTimer);
+  stopWindowsFullscreenMonitor();
   restoreWindowsCursors(true);
 });
 
 app.on('will-quit', () => {
+  stopWindowsFullscreenMonitor();
   restoreWindowsCursors(true);
 });
 
 process.on('exit', () => {
+  stopWindowsFullscreenMonitor();
   restoreWindowsCursors(true);
 });

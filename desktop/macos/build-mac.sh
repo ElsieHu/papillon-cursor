@@ -17,6 +17,7 @@ swiftc -O \
   -module-cache-path /tmp/papillon-swift-cache \
   -framework Cocoa \
   -framework WebKit \
+  -framework IOKit \
   "$ROOT_DIR/desktop/macos/main.swift" \
   -o "$MACOS_DIR/Papillon"
 
@@ -49,9 +50,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
   <key>CFBundleDisplayName</key>
   <string>Papillon</string>
   <key>CFBundleVersion</key>
-  <string>1.3.0</string>
+  <string>1.3.1</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.3.0</string>
+  <string>1.3.1</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>

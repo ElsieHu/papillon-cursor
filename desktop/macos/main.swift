@@ -1,6 +1,7 @@
 import Cocoa
 import WebKit
 import Darwin
+import IOKit.pwr_mgt
 
 /// Integrated macOS WindowServer cursor theme manager (built directly into Papillon.app).
 /// Dynamically renders Retina-crisp soft mist dot, pointing halo ring, and I-beam light-thread
@@ -1768,6 +1769,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
         let sW = screen.frame.width
         let sH = screen.frame.height
+        // Support Notch MacBooks where fullscreen windows may start right below the notch (safeAreaInsets.top ~ 32–38pt)
+        let topInset: CGFloat
+        if #available(macOS 12.0, *) {
+            topInset = max(0, screen.safeAreaInsets.top)
+        } else {
+            topInset = 0
+        }
         for info in winList {
             guard let ownerPid = info[kCGWindowOwnerPID as String] as? pid_t, ownerPid == pid else { continue }
             guard let layer = info[kCGWindowLayer as String] as? Int, layer == 0 else { continue }
@@ -1775,9 +1783,90 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             let y = b["Y"] ?? 999
             let w = b["Width"] ?? 0
             let h = b["Height"] ?? 0
-            // True macOS fullscreen / fullscreen video covers the menu bar too (Y <= 1 and full screen height)
-            if y <= 1.0 && w >= sW - 2 && h >= sH - 2 {
-                return true
+            if w >= sW - 2 {
+                // Standard fullscreen covering menu bar OR Notch-MacBook fullscreen filling screen below notch
+                if y <= 1.0 && h >= sH - 2 {
+                    return true
+                }
+                if topInset > 0 && y <= topInset + 2.0 && h >= sH - topInset - 4.0 {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /// Checks whether the FRONTMOST fullscreen app (or its browser media/WebKit helper) currently holds
+    /// a macOS `PreventUserIdleDisplaySleep` assertion (i.e. actively playing video, even if muted!).
+    /// Strictly ignores background keep-awake utilities like Caffeine / Amphetamine / KeepingYouAwake!
+    private func isFrontmostPlayingVideo() -> Bool {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication else { return false }
+        let frontPid = frontApp.processIdentifier
+        let frontName = (frontApp.localizedName ?? "").lowercased()
+        let frontBundle = (frontApp.bundleIdentifier ?? "").lowercased()
+
+        let isSafari = frontBundle.contains("safari")
+        let isChromium = frontBundle.contains("chrome") || frontBundle.contains("edgemac")
+            || frontBundle.contains("brave") || frontBundle.contains("arc")
+            || frontBundle.contains("vivaldi") || frontBundle.contains("opera")
+        let isFirefox = frontBundle.contains("firefox")
+
+        var unmanagedDict: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&unmanagedDict) == kIOReturnSuccess,
+              let dict = unmanagedDict?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else {
+            return false
+        }
+
+        let displaySleepTypes: Set<String> = [
+            "PreventUserIdleDisplaySleep",
+            "NoDisplaySleepAssertion",
+            "PreventDisplaySleep",
+        ]
+        let ignoredKeepAwake = ["caffeine", "amphetamine", "keepingyouawake", "caffeinate", "lungo", "owly"]
+
+        for (pidNum, assertions) in dict {
+            let pid = pid_t(pidNum.int32Value)
+            var matched = (pid == frontPid)
+
+            if !matched && (isSafari || isChromium || isFirefox) {
+                if let appForPid = NSRunningApplication(processIdentifier: pid) {
+                    let pName = (appForPid.localizedName ?? "").lowercased()
+                    let pBundle = (appForPid.bundleIdentifier ?? "").lowercased()
+                    if ignoredKeepAwake.contains(where: { pName.contains($0) || pBundle.contains($0) }) {
+                        continue
+                    }
+                    if isSafari && (pBundle.contains("webkit") || pName.contains("safari") || pName.contains("webkit")) {
+                        matched = true
+                    } else if isChromium && (!frontName.isEmpty && (pName.contains(frontName) || pBundle.contains(frontBundle))) {
+                        matched = true
+                    } else if isFirefox && (pName.contains("firefox") || pName.contains("plugin-container")) {
+                        matched = true
+                    }
+                } else {
+                    // XPC / headless helper processes (e.g. WebKit.GPU, Chrome Helper) may not appear in NSRunningApplication;
+                    // check ProcessName inside their assertion dictionary!
+                    for a in assertions {
+                        let pName = ((a["Process Name"] as? String) ?? (a["AssertName"] as? String) ?? "").lowercased()
+                        if ignoredKeepAwake.contains(where: { pName.contains($0) }) { continue }
+                        if isSafari && (pName.contains("webkit") || pName.contains("safari") || pName.contains("coremedia")) {
+                            matched = true; break
+                        }
+                        if isChromium && (pName.contains("chrome") || pName.contains("edge") || pName.contains("brave") || pName.contains("arc") || (!frontName.isEmpty && pName.contains(frontName))) {
+                            matched = true; break
+                        }
+                        if isFirefox && pName.contains("firefox") {
+                            matched = true; break
+                        }
+                    }
+                }
+            }
+
+            guard matched else { continue }
+            for a in assertions {
+                if let typeStr = a[kIOPMAssertionTypeKey as String] as? String,
+                   displaySleepTypes.contains(typeStr) {
+                    return true
+                }
             }
         }
         return false
@@ -1801,13 +1890,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 }
             }
 
-            // ONLY auto-hide when BOTH in true fullscreen (covering menu bar) AND OS hides the cursor (e.g. fullscreen video)
+            // Auto-hide in true fullscreen when EITHER OS hides cursor (native players)
+            // OR frontmost fullscreen app holds a PreventUserIdleDisplaySleep assertion (web videos, even muted!) after 2.5s idle!
             self.visibilityTickCount += 1
             if self.visibilityTickCount >= 15 {
                 self.visibilityTickCount = 0
                 let osVisible = self.cgCursorIsVisibleFn.map { $0() != 0 } ?? true
                 let isTrueFS = self.activeScreen.map { self.isFrontmostAppTrueFullscreen(on: $0) } ?? false
-                let shouldHide = isTrueFS && !osVisible
+                let idleSec = nowUptime - self.mouseIdleSince
+                let playingVideo = isTrueFS && idleSec >= 2.5 && self.isFrontmostPlayingVideo()
+                let shouldHide = isTrueFS && (!osVisible || playingVideo)
                 if shouldHide && !self.cursorHiddenByOS {
                     self.cursorHiddenByOS = true
                     NSAnimationContext.runAnimationGroup { ctx in
@@ -1900,7 +1992,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // MARK: - Check for Updates & One-Click Auto-Update (GitHub Releases)
     private func currentAppVersion() -> String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.3.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.3.1"
     }
 
     private func isVersionNewer(_ remote: String, than local: String) -> Bool {
