@@ -49,9 +49,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
   <key>CFBundleDisplayName</key>
   <string>Papillon</string>
   <key>CFBundleVersion</key>
-  <string>1.2.2</string>
+  <string>1.3.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.2.2</string>
+  <string>1.3.0</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>

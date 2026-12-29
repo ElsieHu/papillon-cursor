@@ -19,6 +19,8 @@ let currentScale = 1.05;
 let currentFollowSpeed = 1.0;
 let currentDotScale = 1.0;
 let currentIBeamScale = 1.0;
+let currentUtilScale = 1.0;
+let currentRestDelay = 5.0;
 let softCapeEnabled = true;
 let pollenEnabled = true;
 let isPaused = false;
@@ -98,7 +100,16 @@ function applyWindowsSoftCursors() {
   const ibs = Math.max(0.7, Math.min(2.5, currentIBeamScale || 1.0));
   const dotSize = Math.min(128, Math.max(32, Math.ceil(32 * ds)));
   const ibSize = Math.min(64, Math.max(32, Math.ceil(32 * ibs)));
-  const [cr, cg, cb] = parseHexRGB(getActiveAccentHex());
+  let [cr, cg, cb] = parseHexRGB(getActiveAccentHex());
+  if (nativeTheme.shouldUseDarkColors) {
+    const lum = (0.299 * cr + 0.587 * cg + 0.114 * cb) / 255;
+    if (lum < 0.58) {
+      const boost = ((0.58 - lum) / Math.max(0.22, 1 - lum)) * 0.85;
+      cr = Math.min(255, Math.round(cr + (255 - cr) * boost));
+      cg = Math.min(255, Math.round(cg + (255 - cg) * boost));
+      cb = Math.min(255, Math.round(cb + (255 - cb) * boost));
+    }
+  }
   const dir = getCursorDir();
 
   const arrowPath = path.join(dir, 'arrow.cur');
@@ -146,15 +157,151 @@ function applyWindowsSoftCursors() {
     return [cr, cg, cb, hx * vy * 0.95];
   });
 
+  const utilDs = Math.max(0.7, Math.min(2.5, currentUtilScale || 1.0));
+  const utilSize = Math.min(84, Math.max(24, Math.ceil(32 * utilDs)));
+  const uScale = Math.min(utilSize / 32.0, utilDs);
+  const isDarkWin = nativeTheme.shouldUseDarkColors;
+
+  function tintWin(r, g, b, a, core = 0) {
+    if (a <= 0.004) return [0, 0, 0, 0];
+    const lift = isDarkWin ? Math.min(1, core * 0.45) : 0;
+    return [r + (255 - r) * lift, g + (255 - g) * lift, b + (255 - b) * lift, Math.min(0.97, a)];
+  }
+
+  function distToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+    return [Math.hypot(px - (ax + t * dx), py - (ay + t * dy)), t];
+  }
+
+  function beam(x, y, ax, ay, bx, by, halfW = 1.2, fadeStart = 0, fadeEnd = 0.22) {
+    const [d, t] = distToSeg(x, y, ax, ay, bx, by);
+    if (d > halfW * 3.0) return [0, 0];
+    const core = Math.pow(Math.max(0, 1 - d / halfW), 1.5) * 0.94;
+    const glow = Math.pow(Math.max(0, 1 - d / (halfW * 2.8)), 2.2) * (isDarkWin ? 0.30 : 0.22);
+    const fA = fadeStart > 0 ? Math.min(1, t / fadeStart) : 1;
+    const fB = fadeEnd > 0 ? Math.min(1, (1 - t) / fadeEnd) : 1;
+    const m = Math.min(fA, fB);
+    return [(core + glow) * m, core * m];
+  }
+
+  function mistOrb(x, y, rMax, coreR, peak = 0.85) {
+    const d = Math.hypot(x, y);
+    if (d >= rMax) return [0, 0];
+    let a = Math.pow(1 - d / rMax, 2.2) * peak;
+    let core = 0;
+    if (d < coreR) {
+      const u = d / coreR;
+      core = 1 - u * u;
+      a = Math.min(0.96, a + core * 0.3);
+    }
+    return [a, core];
+  }
+
+  function makeResizeBuf(angle) {
+    const ca = Math.cos(-angle), sa = Math.sin(-angle);
+    return buildCurBuffer(utilSize, utilSize / 2, utilSize / 2, (x, y, s) => {
+      const lx = (x - s * 0.5) / uScale;
+      const ly = (y - s * 0.5) / uScale;
+      const rx = lx * ca - ly * sa;
+      const ry = lx * sa + ly * ca;
+      const L = 9.0, h = 3.4;
+      let [a, c] = mistOrb(rx, ry, 11.5, 2.3, 0.32);
+      const [sa1, sc1] = beam(rx, ry, -L, 0, L, 0, 1.18, 0, 0);
+      a = Math.max(a, sa1); c = Math.max(c, sc1);
+      for (const [x1, y1, x2, y2] of [[-L, 0, -L + h, -h], [-L, 0, -L + h, h], [L, 0, L - h, -h], [L, 0, L - h, h]]) {
+        const [ba, bc] = beam(rx, ry, x1, y1, x2, y2, 1.18, 0, 0.22);
+        a = Math.max(a, ba); c = Math.max(c, bc);
+      }
+      const [da, dc] = mistOrb(rx, ry, 3.3, 1.5, 0.55);
+      return tintWin(cr, cg, cb, Math.min(0.96, a + da), Math.max(c, dc));
+    });
+  }
+
+  const resizeWEBuf   = makeResizeBuf(0);
+  const resizeNSBuf   = makeResizeBuf(Math.PI * 0.5);
+  const resizeNWSEBuf = makeResizeBuf(Math.PI * 0.25);
+  const resizeNESWBuf = makeResizeBuf(-Math.PI * 0.25);
+
+  const crossBuf = buildCurBuffer(utilSize, utilSize / 2, utilSize / 2, (x, y, s) => {
+    const lx = (x - s * 0.5) / uScale;
+    const ly = (y - s * 0.5) / uScale;
+    const gap = 2.6, end = 9.8;
+    let [a, c] = mistOrb(lx, ly, 11.0, 1.5, 0.16);
+    for (const [x1, y1, x2, y2] of [[-end, 0, -gap, 0], [gap, 0, end, 0], [0, -end, 0, -gap], [0, gap, 0, end]]) {
+      const [ba, bc] = beam(lx, ly, x1, y1, x2, y2, 1.18, 0.22, 0.22);
+      a = Math.max(a, ba); c = Math.max(c, bc);
+    }
+    const [da, dc] = mistOrb(lx, ly, 1.6, 0.9, 0.88);
+    return tintWin(cr, cg, cb, Math.max(a, da), Math.max(c, dc));
+  });
+
+  const moveBuf = buildCurBuffer(utilSize, utilSize / 2, utilSize / 2, (x, y, s) => {
+    const lx = (x - s * 0.5) / uScale;
+    const ly = (y - s * 0.5) / uScale;
+    const L = 9.2, h = 2.8;
+    let [a, c] = mistOrb(lx, ly, 11.8, 2.2, 0.28);
+    const [h1, hc1] = beam(lx, ly, -L, 0, L, 0, 1.12, 0, 0);
+    const [v1, vc1] = beam(lx, ly, 0, -L, 0, L, 1.12, 0, 0);
+    a = Math.max(a, h1, v1); c = Math.max(c, hc1, vc1);
+    for (const [x1, y1, x2, y2] of [[-L,0,-L+h,-h],[-L,0,-L+h,h],[L,0,L-h,-h],[L,0,L-h,h],[0,-L,-h,-L+h],[0,-L,h,-L+h],[0,L,-h,L-h],[0,L,h,L-h]]) {
+      const [ba, bc] = beam(lx, ly, x1, y1, x2, y2, 1.12, 0, 0.22);
+      a = Math.max(a, ba); c = Math.max(c, bc);
+    }
+    const [da, dc] = mistOrb(lx, ly, 3.0, 1.5, 0.55);
+    return tintWin(cr, cg, cb, Math.min(0.96, a + da), Math.max(c, dc));
+  });
+
+  // Busy / Wait: pure graceful fading crescent arc (NO center dot!)
+  const waitBuf = buildCurBuffer(utilSize, utilSize / 2, utilSize / 2, (x, y, s) => {
+    const lx = (x - s * 0.5) / uScale;
+    const ly = (y - s * 0.5) / uScale;
+    const d = Math.hypot(lx, ly);
+    let ang = Math.atan2(ly, lx) + Math.PI * 0.5;
+    if (ang < 0) ang += Math.PI * 2;
+    const tail = ang < Math.PI * 1.48 ? Math.pow(ang / (Math.PI * 1.48), 0.85) : 0;
+    const headFade = ang > Math.PI * 1.34 && ang < Math.PI * 1.48 ? (1 - (ang - Math.PI * 1.34) / (Math.PI * 0.14)) : 1;
+    const arcA = Math.pow(Math.max(0, 1 - Math.abs(d - 7.6) / 1.65), 1.55) * 0.94 * tail * headFade;
+    const auraA = Math.pow(Math.max(0, 1 - d / 11.8), 2.6) * (isDarkWin ? 0.22 : 0.16);
+    return tintWin(cr, cg, cb, Math.min(0.96, arcA + auraA), arcA);
+  });
+
+  const noBuf = buildCurBuffer(utilSize, utilSize / 2, utilSize / 2, (x, y, s) => {
+    const lx = (x - s * 0.5) / uScale;
+    const ly = (y - s * 0.5) / uScale;
+    const d = Math.hypot(lx, ly);
+    const ringA = Math.pow(Math.max(0, 1 - Math.abs(d - 7.0) / 1.55), 1.6) * 0.92;
+    const auraA = Math.pow(Math.max(0, 1 - d / 11.4), 2.5) * 0.24;
+    const [slashA, slashC] = beam(lx, ly, -4.8, -4.8, 4.8, 4.8, 1.25, 0.10, 0.10);
+    return tintWin(isDarkWin ? 250 : 230, isDarkWin ? 122 : 92, isDarkWin ? 122 : 97, Math.min(0.96, Math.max(ringA, slashA) + auraA * 0.6), Math.max(ringA, slashC));
+  });
+
+  const cursorFiles = [
+    [arrowPath, arrowBuf, [32512]],
+    [handPath, handBuf, [32649]],
+    [ibeamPath, ibeamBuf, [32513]],
+    [path.join(dir, 'resize_we.cur'), resizeWEBuf, [32644]],
+    [path.join(dir, 'resize_ns.cur'), resizeNSBuf, [32645]],
+    [path.join(dir, 'resize_nwse.cur'), resizeNWSEBuf, [32642]],
+    [path.join(dir, 'resize_nesw.cur'), resizeNESWBuf, [32643]],
+    [path.join(dir, 'crosshair.cur'), crossBuf, [32515]],
+    [path.join(dir, 'move.cur'), moveBuf, [32646]],
+    [path.join(dir, 'wait.cur'), waitBuf, [32514, 32650]],
+    [path.join(dir, 'no.cur'), noBuf, [32648]],
+  ];
+
   try {
-    fs.writeFileSync(arrowPath, arrowBuf);
-    fs.writeFileSync(handPath, handBuf);
-    fs.writeFileSync(ibeamPath, ibeamBuf);
+    for (const [fp, buf] of cursorFiles) fs.writeFileSync(fp, buf);
   } catch {
     return;
   }
 
   const esc = (p) => p.replace(/'/g, "''");
+  const setLines = cursorFiles.flatMap(([fp, , ids]) =>
+    ids.map((id) => `$c = [PapillonWinCursor]::LoadCursorFromFileW('${esc(fp)}'); if ($c -ne [IntPtr]::Zero) { [PapillonWinCursor]::SetSystemCursor($c, ${id}) | Out-Null }`)
+  ).join('\n');
+
   const psScript = `
 Add-Type -TypeDefinition @"
 using System;
@@ -166,12 +313,7 @@ public class PapillonWinCursor {
   public static extern bool SetSystemCursor(IntPtr hcur, uint id);
 }
 "@
-$a = [PapillonWinCursor]::LoadCursorFromFileW('${esc(arrowPath)}')
-if ($a -ne [IntPtr]::Zero) { [PapillonWinCursor]::SetSystemCursor($a, 32512) | Out-Null }
-$h = [PapillonWinCursor]::LoadCursorFromFileW('${esc(handPath)}')
-if ($h -ne [IntPtr]::Zero) { [PapillonWinCursor]::SetSystemCursor($h, 32649) | Out-Null }
-$i = [PapillonWinCursor]::LoadCursorFromFileW('${esc(ibeamPath)}')
-if ($i -ne [IntPtr]::Zero) { [PapillonWinCursor]::SetSystemCursor($i, 32513) | Out-Null }
+${setLines}
 `;
   execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psScript], () => {});
   cursorsApplied = true;
@@ -250,6 +392,8 @@ function loadPrefs() {
     if (typeof raw.followSpeed === 'number') currentFollowSpeed = raw.followSpeed;
     if (typeof raw.dotScale === 'number') currentDotScale = raw.dotScale;
     if (typeof raw.ibeamScale === 'number') currentIBeamScale = raw.ibeamScale;
+    if (typeof raw.utilScale === 'number') currentUtilScale = raw.utilScale;
+    if (typeof raw.restDelay === 'number') currentRestDelay = raw.restDelay;
     if (typeof raw.softCape === 'boolean') softCapeEnabled = raw.softCape;
     if (typeof raw.pollen === 'boolean') pollenEnabled = raw.pollen;
   } catch {
@@ -268,6 +412,8 @@ function savePrefs() {
         followSpeed: currentFollowSpeed,
         dotScale: currentDotScale,
         ibeamScale: currentIBeamScale,
+        utilScale: currentUtilScale,
+        restDelay: currentRestDelay,
         softCape: softCapeEnabled,
         pollen: pollenEnabled,
       }, null, 2)
@@ -337,11 +483,13 @@ function pushStateToSettingsWindow() {
     followSpeed: currentFollowSpeed,
     dotScale: currentDotScale,
     ibeamScale: currentIBeamScale,
+    utilScale: currentUtilScale,
+    restDelay: currentRestDelay,
     softCapeEnabled,
     pollenEnabled,
     isPaused,
     launchAtLogin: app.getLoginItemSettings().openAtLogin,
-    appVersion: app.getVersion() || '1.2.1',
+    appVersion: app.getVersion() || '1.3.0',
   };
   settingsWin.webContents
     .executeJavaScript(`window.SettingsBridge?.setState(${JSON.stringify(payload)});`)
@@ -358,14 +506,20 @@ function createSettingsWindow(showImmediately = false) {
     return;
   }
 
+  const winIconPath = app.isPackaged
+    ? path.join(getWebRoot(), 'tray-icon.png')
+    : path.resolve(__dirname, '../../papillon-icon/papillon-icon.png');
+
   settingsWin = new BrowserWindow({
     width: 446,
     height: 780,
     show: false,
+    skipTaskbar: false,
     resizable: true,
-    minimizable: false,
+    minimizable: true,
     maximizable: false,
     title: 'Papillon 偏好设置',
+    icon: fs.existsSync(winIconPath) ? winIconPath : undefined,
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
@@ -595,6 +749,7 @@ function createOverlayWindow() {
     evalJS(`window.PapillonBridge?.setFollowSpeed(${currentFollowSpeed});`);
     evalJS(`window.PapillonBridge?.setDotScale(${currentDotScale});`);
     evalJS(`window.PapillonBridge?.setIBeamScale(${currentIBeamScale});`);
+    evalJS(`window.PapillonBridge?.setRestDelay(${currentRestDelay});`);
     evalJS(`window.PapillonBridge?.setPollen(${pollenEnabled});`);
     syncSoftCapeState(false);
   });
@@ -674,6 +829,16 @@ ipcMain.on('papillon-settings', (_event, payload) => {
       savePrefs();
       syncSoftCapeState(true);
       break;
+    case 'setUtilScale':
+      currentUtilScale = Number(value) || 1.0;
+      savePrefs();
+      syncSoftCapeState(true);
+      break;
+    case 'setRestDelay':
+      currentRestDelay = Number.isFinite(Number(value)) ? Number(value) : 5.0;
+      evalJS(`window.PapillonBridge?.setRestDelay(${currentRestDelay});`);
+      savePrefs();
+      break;
     case 'setSoftCape':
       softCapeEnabled = Boolean(value);
       syncSoftCapeState(false);
@@ -711,6 +876,8 @@ ipcMain.on('papillon-settings', (_event, payload) => {
       currentFollowSpeed = 1.0;
       currentDotScale = 1.0;
       currentIBeamScale = 1.0;
+      currentUtilScale = 1.0;
+      currentRestDelay = 5.0;
       softCapeEnabled = true;
       pollenEnabled = true;
       isPaused = false;
@@ -719,6 +886,7 @@ ipcMain.on('papillon-settings', (_event, payload) => {
       evalJS(`window.PapillonBridge?.setFollowSpeed(${currentFollowSpeed});`);
       evalJS(`window.PapillonBridge?.setDotScale(${currentDotScale});`);
       evalJS(`window.PapillonBridge?.setIBeamScale(${currentIBeamScale});`);
+      evalJS(`window.PapillonBridge?.setRestDelay(${currentRestDelay});`);
       evalJS(`window.PapillonBridge?.setPollen(true);`);
       evalJS(`window.PapillonBridge?.setPaused(false);`);
       syncSoftCapeState(false);

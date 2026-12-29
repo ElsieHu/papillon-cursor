@@ -74,10 +74,10 @@
     .preview-stage {
       position: relative;
       width: 100%;
-      height: 136px;
+      height: 186px;
       border-radius: 10px;
       background:
-        radial-gradient(circle at 50% 48%, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 66%),
+        radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 66%),
         var(--stage);
       border: 1px solid var(--border);
       overflow: hidden;
@@ -381,43 +381,67 @@
           </span>
         </div>
         <input type="range" id="in-scale" min="65" max="180" value="105" />
-        <div class="slider-sub"><span>小巧 (0.65×)</span><span>大号 (1.80×)</span></div>
+        <div class="slider-sub"><span>较小</span><span>较大</span></div>
       </div>
 
       <div class="slider-item">
         <div class="slider-head">
-          <span>蝴蝶跟随速度</span>
+          <span>跟随速度</span>
           <span class="slider-val-wrap">
             <span class="num-pill"><input type="number" class="num-input" id="num-follow" min="0.4" max="3.0" step="0.1" value="1.0" /><span class="num-unit">×</span></span>
             <button class="reset-mini" id="reset-follow" title="重置为默认 (1.0×)">↺</button>
           </span>
         </div>
         <input type="range" id="in-follow" min="40" max="300" value="100" />
-        <div class="slider-sub"><span>悠闲飘逸</span><span>紧跟无延迟</span></div>
+        <div class="slider-sub"><span>悠闲</span><span>紧跟</span></div>
       </div>
 
       <div class="slider-item">
         <div class="slider-head">
-          <span>光点大小（护眼清晰度）</span>
+          <span>主光点大小</span>
           <span class="slider-val-wrap">
             <span class="num-pill"><input type="number" class="num-input" id="num-dot" min="0.7" max="5.0" step="0.1" value="1.0" /><span class="num-unit">×</span></span>
             <button class="reset-mini" id="reset-dot" title="重置为默认 (1.0×)">↺</button>
           </span>
         </div>
         <input type="range" id="in-dot" min="70" max="500" value="100" />
-        <div class="slider-sub"><span>精致 (0.7×)</span><span>超大清晰 (5.0×)</span></div>
+        <div class="slider-sub"><span>较小</span><span>较大</span></div>
       </div>
 
       <div class="slider-item" id="row-ibeam-scale">
         <div class="slider-head">
-          <span>输入状态竖线大小</span>
+          <span>输入光标大小</span>
           <span class="slider-val-wrap">
             <span class="num-pill"><input type="number" class="num-input" id="num-ibeam" min="0.7" max="2.5" step="0.1" value="1.0" /><span class="num-unit">×</span></span>
             <button class="reset-mini" id="reset-ibeam" title="重置为默认 (1.0×)">↺</button>
           </span>
         </div>
         <input type="range" id="in-ibeam" min="70" max="250" value="100" />
-        <div class="slider-sub"><span>纤细 (0.7×)</span><span>醒目 (2.5×)</span></div>
+        <div class="slider-sub"><span>较小</span><span>较大</span></div>
+      </div>
+
+      <div class="slider-item" id="row-util-scale">
+        <div class="slider-head">
+          <span>工具指针大小</span>
+          <span class="slider-val-wrap">
+            <span class="num-pill"><input type="number" class="num-input" id="num-util" min="0.7" max="2.5" step="0.1" value="1.0" /><span class="num-unit">×</span></span>
+            <button class="reset-mini" id="reset-util" title="重置为默认 (1.0×)">↺</button>
+          </span>
+        </div>
+        <input type="range" id="in-util" min="70" max="250" value="100" />
+        <div class="slider-sub"><span>较小</span><span>较大</span></div>
+      </div>
+
+      <div class="slider-item" id="row-rest-delay">
+        <div class="slider-head">
+          <span>自动小憩</span>
+          <span class="slider-val-wrap">
+            <span class="num-pill" id="val-rest-delay" style="padding:2px 8px;font-size:11.5px;">5 秒</span>
+            <button class="reset-mini" id="reset-rest" title="重置为默认 (5 秒)">↺</button>
+          </span>
+        </div>
+        <input type="range" id="in-rest" min="3" max="21" value="5" />
+        <div class="slider-sub"><span>3 秒</span><span>关闭</span></div>
       </div>
     </div>
 
@@ -428,7 +452,7 @@
       <label class="toggle-row" id="row-soft-cape">
         <span>
           同色柔光指针
-          <small>将系统箭头替换为与蝴蝶同色的柔和光点</small>
+          <small>将系统光标替换为与蝴蝶同色的柔光样式</small>
         </span>
         <input type="checkbox" id="in-soft-cape" checked />
       </label>
@@ -511,6 +535,12 @@
     const numIBeam = document.getElementById('num-ibeam');
     const resetIBeamBtn = document.getElementById('reset-ibeam');
     const rowIBeamScale = document.getElementById('row-ibeam-scale');
+    const inUtil = document.getElementById('in-util');
+    const numUtil = document.getElementById('num-util');
+    const resetUtilBtn = document.getElementById('reset-util');
+    const inRest = document.getElementById('in-rest');
+    const valRestDelay = document.getElementById('val-rest-delay');
+    const resetRestBtn = document.getElementById('reset-rest');
     const inSoftCape = document.getElementById('in-soft-cape');
     const rowSoftCape = document.getElementById('row-soft-cape');
     const inPollen = document.getElementById('in-pollen');
@@ -519,7 +549,7 @@
     const appVersionEl = document.getElementById('app-version');
     const btnCheckUpdate = document.getElementById('btn-check-update');
 
-    const DEFAULTS = { scale: 105, follow: 100, dot: 100, ibeam: 100 };
+    const DEFAULTS = { scale: 105, follow: 100, dot: 100, ibeam: 100, util: 100, rest: 5 };
 
     function syncSliderVisual(inputEl, resetBtn, defaultInt) {
       const min = Number(inputEl.min);
@@ -554,7 +584,8 @@
     function updatePreviewLabels() {
       const sp = getSpeciesById(hoveredId || selectedId);
       previewName.textContent = sp.name;
-      previewDesc.textContent = sp.desc || sp.latin || '';
+      const parts = [sp.trait, sp.desc || sp.latin].filter(Boolean);
+      previewDesc.textContent = parts.join(' · ');
       document.documentElement.style.setProperty('--accent', sp.accent || '#3464b8');
     }
 
@@ -649,6 +680,17 @@
           numIBeam.value = st.ibeamScale.toFixed(1);
           syncSliderVisual(inIBeam, resetIBeamBtn, DEFAULTS.ibeam);
         }
+        if (typeof st.utilScale === 'number') {
+          inUtil.value = Math.round(st.utilScale * 100);
+          numUtil.value = st.utilScale.toFixed(1);
+          syncSliderVisual(inUtil, resetUtilBtn, DEFAULTS.util);
+        }
+        if (typeof st.restDelay === 'number') {
+          const sliderVal = st.restDelay <= 0 ? 21 : Math.max(3, Math.min(20, Math.round(st.restDelay)));
+          inRest.value = sliderVal;
+          valRestDelay.textContent = sliderVal >= 21 ? '关闭' : `${sliderVal} 秒`;
+          syncSliderVisual(inRest, resetRestBtn, DEFAULTS.rest);
+        }
         if (typeof st.softCapeEnabled === 'boolean') {
           inSoftCape.checked = st.softCapeEnabled;
         }
@@ -695,6 +737,18 @@
     bindSliderControl(inFollow, numFollow, resetFollowBtn, DEFAULTS.follow, 1, 'setFollowSpeed');
     bindSliderControl(inDot,    numDot,    resetDotBtn,    DEFAULTS.dot,    1, 'setDotScale');
     bindSliderControl(inIBeam,  numIBeam,  resetIBeamBtn,  DEFAULTS.ibeam,  1, 'setIBeamScale');
+    bindSliderControl(inUtil,   numUtil,   resetUtilBtn,   DEFAULTS.util,   1, 'setUtilScale');
+
+    function applyRestDelaySlider(rawVal, shouldEmit = true) {
+      const v = Math.max(3, Math.min(21, Math.round(Number(rawVal) || 5)));
+      inRest.value = v;
+      valRestDelay.textContent = v >= 21 ? '关闭' : `${v} 秒`;
+      syncSliderVisual(inRest, resetRestBtn, DEFAULTS.rest);
+      if (shouldEmit) emit('setRestDelay', v >= 21 ? 0 : v);
+    }
+    inRest.addEventListener('input', () => applyRestDelaySlider(inRest.value, true));
+    resetRestBtn.addEventListener('click', () => applyRestDelaySlider(DEFAULTS.rest, true));
+    syncSliderVisual(inRest, resetRestBtn, DEFAULTS.rest);
     inSoftCape.addEventListener('change', () => emit('setSoftCape', inSoftCape.checked));
     inPollen.addEventListener('change', () => emit('setPollen', inPollen.checked));
     inPaused.addEventListener('change', () => emit('setPaused', inPaused.checked));

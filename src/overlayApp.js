@@ -9,6 +9,11 @@ const controller = new ButterflyController();
 // so the subtle mist dot is optional (off by default, toggleable from the menu bar).
 controller.showHotspot = false;
 controller.pollenEnabled = true;
+controller.onRestStateChange = (resting) => {
+  if (window.webkit?.messageHandlers?.papillonRestState) {
+    window.webkit.messageHandlers.papillonRestState.postMessage({ resting: Boolean(resting) });
+  }
+};
 
 let desiredSpeciesId = SPECIES[0].id;
 let activeSpecies = SPECIES[0];
@@ -68,6 +73,10 @@ window.PapillonBridge = {
   setIBeamScale(ibeamScale) {
     controller.ibeamScale = Math.max(0.6, Math.min(2.8, Number(ibeamScale) || 1.0));
   },
+  setRestDelay(sec) {
+    const v = Number(sec);
+    controller.restDelayBase = Number.isFinite(v) ? v : 5.0;
+  },
   setPollen(enabled) {
     controller.pollenEnabled = Boolean(enabled);
   },
@@ -89,15 +98,19 @@ window.PapillonBridge = {
 
 let lastTs = performance.now();
 function tick(now) {
+  requestAnimationFrame(tick);
   const dt = Math.min(0.05, (now - lastTs) / 1000);
   lastTs = now;
 
   if (!paused) {
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    const pose = controller.update(dt, activeSpecies);
-    controller.render(ctx, pose, activeSpecies, isDark);
+    try {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      const pose = controller.update(dt, activeSpecies);
+      controller.render(ctx, pose, activeSpecies, isDark);
+    } catch (err) {
+      console.error('[Papillon render error]', err);
+    }
   }
-  requestAnimationFrame(tick);
 }
 
 // Auto-load bundled species manifest immediately, then notify native host that Bridge is ready

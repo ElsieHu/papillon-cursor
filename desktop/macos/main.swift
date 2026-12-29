@@ -29,22 +29,33 @@ final class SystemCapeManager {
     ) -> Int32
     private typealias CoreCursorUnregisterAllFn = @convention(c) (Int32) -> Void
     private typealias CoreCursorSetFn = @convention(c) (Int32, Int32) -> Int32
-
-    private let managedCursorKeys: [String] = [
-        "com.apple.coregraphics.Arrow",
-        "com.apple.coregraphics.ArrowS",
-        "com.apple.coregraphics.PointingHand",
-        "com.apple.cursor.13",
-        "com.apple.coregraphics.IBeam",
-        "com.apple.coregraphics.IBeamS",
-        "com.apple.coregraphics.IBeamXOR",
-        "com.apple.coregraphics.IBeamXORS",
-        "com.apple.cursor.26",
-        "com.apple.cursor.11",
-        "com.apple.cursor.12",
-    ]
+    private typealias CGSSetConnectionPropertyFn = @convention(c) (Int32, Int32, CFString, CFTypeRef) -> Int32
 
     private(set) var isApplied = false
+    private var bgCursorPropertySet = false
+    private(set) var idleDotHidden = false
+
+    /// Cleanly hides ALL system cursors while the butterfly rests using Apple's native
+    /// CGDisplayHideCursor / CGDisplayShowCursor (instant even while stationary, zero
+    /// WindowServer registry mutation, zero Dock arrow glitch, auto-restores on crash).
+    func setIdleDotHidden(_ hidden: Bool) {
+        if hidden {
+            guard isApplied, !idleDotHidden else { return }
+            if !bgCursorPropertySet,
+               let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self),
+               let setProp = loadSymbol("CGSSetConnectionProperty", as: CGSSetConnectionPropertyFn.self) {
+                let cid = getMainConn()
+                _ = setProp(cid, cid, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
+                bgCursorPropertySet = true
+            }
+            CGDisplayHideCursor(CGMainDisplayID())
+            idleDotHidden = true
+        } else {
+            guard idleDotHidden else { return }
+            CGDisplayShowCursor(CGMainDisplayID())
+            idleDotHidden = false
+        }
+    }
 
     private func loadSymbol<T>(_ name: String, as type: T.Type) -> T? {
         let libs = [
@@ -115,9 +126,9 @@ final class SystemCapeManager {
     }
 
     /// Dynamically renders & registers species-matched soft mist cursors into macOS WindowServer,
-    /// with independent scaling for `dotScale` (0.7..5.0) and `ibeamScale` (0.7..2.5).
+    /// with independent scaling for `dotScale` (0.7..5.0), `ibeamScale` (0.7..2.5), and `utilScale` (0.7..2.5).
     @discardableResult
-    func applySoftCursors(hexColor: String, dotScale: Double = 1.0, ibeamScale: Double = 1.0) -> Bool {
+    func applySoftCursors(hexColor: String, dotScale: Double = 1.0, ibeamScale: Double = 1.0, utilScale: Double = 1.0) -> Bool {
         guard let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self),
               let registerFn = loadSymbol("CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFn.self) else {
             return false
@@ -129,7 +140,15 @@ final class SystemCapeManager {
         let dotPtsD = Double(dotPts)
         let ibPts = min(64, max(24, Int(ceil(24.0 * ibs))))
         let ibPtsD = Double(ibPts)
-        let (cr, cg, cb) = parseHexColor(hexColor)
+        let (rawR, rawG, rawB) = parseHexColor(hexColor)
+        // Automatically boost dark butterfly accents (e.g. Kallima brown / Euploea purple / Peacock crimson)
+        // in macOS Dark Mode so every butterfly's cursor stays luminous and crystal clear on dark backgrounds!
+        let isDarkUI = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let lum = 0.299 * rawR + 0.587 * rawG + 0.114 * rawB
+        let boost = (isDarkUI && lum < 0.58) ? (0.58 - lum) / max(0.22, 1.0 - lum) : 0.0
+        let cr = min(1.0, rawR + (1.0 - rawR) * boost * 0.85)
+        let cg = min(1.0, rawG + (1.0 - rawG) * boost * 0.85)
+        let cb = min(1.0, rawB + (1.0 - rawB) * boost * 0.85)
 
         let arrowImgs = makeRetinaPair(pts: dotPts) { x, y, s in
             let cx = s * 0.5
@@ -137,24 +156,34 @@ final class SystemCapeManager {
             let rMax = min(dotPtsD * 0.48, 9.5 * ds)
             if d >= rMax { return (0, 0, 0, 0) }
             let t = d / rMax
-            var a = pow(1.0 - t, 2.25) * 0.85
-            let coreR = min(rMax * 0.4, 3.2 * ds)
+            var a = pow(1.0 - t, 2.25) * 0.86
+            let coreR = min(rMax * 0.42, 3.2 * ds)
+            var rOut = cr, gOut = cg, bOut = cb
             if d < coreR {
                 let u = d / coreR
-                a = min(0.95, a + (1.0 - u * u) * 0.30)
+                let coreBoost = (1.0 - u * u)
+                a = min(0.96, a + coreBoost * 0.30)
+                if isDarkUI {
+                    // Subtle luminous pearl center in Dark Mode for effortless visibility
+                    rOut = min(1.0, cr + (1.0 - cr) * coreBoost * 0.42)
+                    gOut = min(1.0, cg + (1.0 - cg) * coreBoost * 0.42)
+                    bOut = min(1.0, cb + (1.0 - cb) * coreBoost * 0.42)
+                }
             }
-            return (cr, cg, cb, a)
+            return (rOut, gOut, bOut, a)
         }
 
         let pointingImgs = makeRetinaPair(pts: dotPts) { x, y, s in
             let cx = s * 0.5
             let d = hypot(x - cx, y - cx) / (s / dotPtsD)
             let ringR = min(dotPtsD * 0.36, 7.2 * ds)
-            let ringA = pow(max(0.0, 1.0 - abs(d - ringR) / (1.5 * sqrt(ds))), 1.6) * 0.88
-            let auraA = pow(max(0.0, 1.0 - d / min(dotPtsD * 0.49, 11.2 * ds)), 2.6) * 0.24
-            let dotA  = pow(max(0.0, 1.0 - d / min(dotPtsD * 0.2, 2.7 * ds)), 1.8) * 0.85
+            let ringA = pow(max(0.0, 1.0 - abs(d - ringR) / (1.5 * sqrt(ds))), 1.6) * 0.90
+            let auraA = pow(max(0.0, 1.0 - d / min(dotPtsD * 0.49, 11.2 * ds)), 2.5) * (isDarkUI ? 0.30 : 0.24)
+            let dotA  = pow(max(0.0, 1.0 - d / min(dotPtsD * 0.2, 2.7 * ds)), 1.8) * 0.86
             let a = min(0.96, ringA + auraA + dotA)
-            return a > 0.002 ? (cr, cg, cb, a) : (0, 0, 0, 0)
+            if a <= 0.002 { return (0, 0, 0, 0) }
+            let lift = isDarkUI ? min(1.0, max(ringA, dotA) * 0.45) : 0.0
+            return (cr + (1 - cr) * lift, cg + (1 - cg) * lift, cb + (1 - cb) * lift, a)
         }
 
         let ibeamImgs = makeRetinaPair(pts: ibPts) { x, y, s in
@@ -162,40 +191,383 @@ final class SystemCapeManager {
             let dx = abs(x - cx) / (s / ibPtsD)
             let dy = abs(y - cx) / (s / ibPtsD)
             let halfH = min(ibPtsD * 0.46, 9.2 * ibs)
-            let halfW = 1.2 * sqrt(ibs)
-            if dy > halfH || dx > halfW * 2.0 { return (0, 0, 0, 0) }
+            let halfW = 1.25 * sqrt(ibs)
+            if dy > halfH || dx > halfW * 2.2 { return (0, 0, 0, 0) }
             let hx = pow(max(0.0, 1.0 - dx / halfW), 1.5)
             let vy = dy < (halfH - 2.6 * ibs) ? 1.0 : max(0.0, (halfH - dy) / (2.6 * ibs))
-            return (cr, cg, cb, hx * vy * 0.94)
+            let a = hx * vy * 0.95
+            let lift = isDarkUI ? min(1.0, a * 0.45) : 0.0
+            return (cr + (1 - cr) * lift, cg + (1 - cg) * lift, cb + (1 - cb) * lift, a)
         }
 
-        let handImgs = makeRetinaPair(pts: dotPts) { x, y, s in
+        // #15 Horizontal light-thread for vertical text layouts!
+        let ibeamVertImgs = makeRetinaPair(pts: ibPts) { x, y, s in
             let cx = s * 0.5
-            let d = hypot(x - cx, y - cx) / (s / dotPtsD)
-            let rMax = min(dotPtsD * 0.48, 11.0 * ds)
-            if d >= rMax { return (0, 0, 0, 0) }
-            let t = d / rMax
-            var a = pow(1.0 - t, 2.15) * 0.88
-            let coreR = min(rMax * 0.4, 3.6 * ds)
+            let dx = abs(x - cx) / (s / ibPtsD)
+            let dy = abs(y - cx) / (s / ibPtsD)
+            let halfW = min(ibPtsD * 0.46, 9.2 * ibs)
+            let halfH = 1.25 * sqrt(ibs)
+            if dx > halfW || dy > halfH * 2.2 { return (0, 0, 0, 0) }
+            let hy = pow(max(0.0, 1.0 - dy / halfH), 1.5)
+            let vx = dx < (halfW - 2.6 * ibs) ? 1.0 : max(0.0, (halfW - dx) / (2.6 * ibs))
+            let a = hy * vx * 0.95
+            let lift = isDarkUI ? min(1.0, a * 0.45) : 0.0
+            return (cr + (1 - cr) * lift, cg + (1 - cg) * lift, cb + (1 - cb) * lift, a)
+        }
+
+        // Option 2 (Bibata-inspired): Warm solid pearl-ivory rounded hand with butterfly-colored rim & soft glow
+        func makeWarmSolidHandImgs(folder: String, pts: Int) -> [CGImage] {
+            let p1 = "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors/macos27/\(folder)/cursor.pdf"
+            let p2 = "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors/\(folder)/cursor.pdf"
+            guard let src = NSImage(contentsOfFile: p1) ?? NSImage(contentsOfFile: p2) else { return arrowImgs }
+            let cs = CGColorSpaceCreateDeviceRGB()
+            var out: [CGImage] = []
+            for scale in [1.0, 2.0] {
+                let pxSize = max(24, Int(round(Double(pts) * scale)))
+                guard let ctx = CGContext(
+                    data: nil, width: pxSize, height: pxSize, bitsPerComponent: 8,
+                    bytesPerRow: pxSize * 4, space: cs,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { continue }
+                let pad = Double(pxSize) * 0.04
+                let drawSide = Double(pxSize) - pad * 2.0
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+                src.draw(in: NSRect(x: pad, y: pad, width: drawSide, height: drawSide))
+                NSGraphicsContext.restoreGraphicsState()
+
+                if let data = ctx.data {
+                    let ptr = data.bindMemory(to: UInt8.self, capacity: pxSize * pxSize * 4)
+                    for i in stride(from: 0, to: pxSize * pxSize * 4, by: 4) {
+                        let a = Double(ptr[i + 3]) / 255.0
+                        if a < 0.02 { continue }
+                        let r = Double(ptr[i]) / max(1.0, Double(ptr[i + 3]))
+                        let g = Double(ptr[i + 1]) / max(1.0, Double(ptr[i + 3]))
+                        let b = Double(ptr[i + 2]) / max(1.0, Double(ptr[i + 3]))
+                        let lum = 0.299 * r + 0.587 * g + 0.114 * b
+                        let fillMix = max(0.0, min(1.0, (lum - 0.25) / 0.45))
+
+                        let fillR = 0.965 + cr * 0.035
+                        let fillG = 0.972 + cg * 0.028
+                        let fillB = 0.985 + cb * 0.015
+                        let rimR = min(1.0, cr * 0.95 + 0.05)
+                        let rimG = min(1.0, cg * 0.95 + 0.05)
+                        let rimB = min(1.0, cb * 0.95 + 0.05)
+
+                        let outR = rimR * (1.0 - fillMix) + fillR * fillMix
+                        let outG = rimG * (1.0 - fillMix) + fillG * fillMix
+                        let outB = rimB * (1.0 - fillMix) + fillB * fillMix
+                        let outA = a * (fillMix > 0.5 ? 0.97 : 0.96)
+
+                        ptr[i + 0] = UInt8(max(0, min(255, Int(round(outR * outA * 255.0)))))
+                        ptr[i + 1] = UInt8(max(0, min(255, Int(round(outG * outA * 255.0)))))
+                        ptr[i + 2] = UInt8(max(0, min(255, Int(round(outB * outA * 255.0)))))
+                        ptr[i + 3] = UInt8(max(0, min(255, Int(round(outA * 255.0)))))
+                    }
+                }
+                guard let handCG = ctx.makeImage() else { continue }
+                guard let outCtx = CGContext(
+                    data: nil, width: pxSize, height: pxSize, bitsPerComponent: 8,
+                    bytesPerRow: pxSize * 4, space: cs,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else {
+                    out.append(handCG)
+                    continue
+                }
+                outCtx.saveGState()
+                let glow = NSColor(calibratedRed: CGFloat(cr), green: CGFloat(cg), blue: CGFloat(cb), alpha: 0.36).cgColor
+                outCtx.setShadow(offset: CGSize(width: 0, height: -1.0 * scale), blur: 3.2 * scale, color: glow)
+                outCtx.draw(handCG, in: CGRect(x: 0, y: 0, width: pxSize, height: pxSize))
+                outCtx.restoreGState()
+                if let finalCG = outCtx.makeImage() { out.append(finalCG) }
+            }
+            return out.isEmpty ? arrowImgs : out
+        }
+
+        // Independent user-controlled scaling for utility cursors (resize, crosshair, move, hands, zoom, wait, notAllowed)
+        let utilDs = max(0.7, min(2.5, utilScale))
+        let handPts = min(84, max(32, Int(ceil(36.0 * utilDs))))
+        let openHandImgs = makeWarmSolidHandImgs(folder: "openhand", pts: handPts)
+        let closedHandImgs = makeWarmSolidHandImgs(folder: "closedhand", pts: handPts)
+
+        let utilPts = min(84, max(24, Int(ceil(32.0 * utilDs))))
+        let utilPtsD = Double(utilPts)
+        let uScale = min(utilPtsD / 32.0, utilDs)
+
+        func tintCore(_ r: Double, _ g: Double, _ b: Double, _ a: Double, _ core: Double) -> (Double, Double, Double, Double) {
+            if a <= 0.002 { return (0, 0, 0, 0) }
+            let lift = isDarkUI ? min(1.0, core * 0.45) : 0.0
+            return (r + (1 - r) * lift, g + (1 - g) * lift, b + (1 - b) * lift, min(0.97, a))
+        }
+
+        func distToSeg(_ px: Double, _ py: Double, _ ax: Double, _ ay: Double, _ bx: Double, _ by: Double) -> (Double, Double) {
+            let dx = bx - ax, dy = by - ay
+            let len2 = dx * dx + dy * dy
+            let t = len2 > 1e-9 ? max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0.0
+            return (hypot(px - (ax + t * dx), py - (ay + t * dy)), t)
+        }
+
+        // Fixed: independent fadeStart & fadeEnd so arrowhead vertices stay 100% solid & crisp!
+        func beam(_ x: Double, _ y: Double, _ ax: Double, _ ay: Double, _ bx: Double, _ by: Double, halfW: Double = 1.18, fadeStart: Double = 0.0, fadeEnd: Double = 0.22) -> (Double, Double) {
+            let (d, t) = distToSeg(x, y, ax, ay, bx, by)
+            if d > halfW * 3.0 { return (0, 0) }
+            let core = pow(max(0.0, 1.0 - d / halfW), 1.5) * 0.94
+            let glow = pow(max(0.0, 1.0 - d / (halfW * 2.8)), 2.2) * (isDarkUI ? 0.30 : 0.22)
+            let fA = fadeStart > 0 ? min(1.0, t / fadeStart) : 1.0
+            let fB = fadeEnd > 0 ? min(1.0, (1.0 - t) / fadeEnd) : 1.0
+            let m = min(fA, fB)
+            return ((core + glow) * m, core * m)
+        }
+
+        func mistOrb(_ x: Double, _ y: Double, rMax: Double, coreR: Double, peak: Double = 0.85) -> (Double, Double) {
+            let d = hypot(x, y)
+            if d >= rMax { return (0, 0) }
+            var a = pow(1.0 - d / rMax, 2.2) * peak
+            var core = 0.0
             if d < coreR {
                 let u = d / coreR
-                a = min(0.95, a + (1.0 - u * u) * 0.30)
+                core = 1.0 - u * u
+                a = min(0.96, a + core * 0.30)
             }
-            return (cr, cg, cb, a)
+            return (a, core)
         }
+
+        func makeResizeImgs(angle: Double) -> [CGImage] {
+            let ca = cos(-angle), sa = sin(-angle)
+            return makeRetinaPair(pts: utilPts) { x, y, s in
+                let cx = s * 0.5
+                let inv = (s / utilPtsD) * uScale
+                let lx = (x - cx) / inv
+                let ly = (y - cx) / inv
+                let rx = lx * ca - ly * sa
+                let ry = lx * sa + ly * ca
+                let L = 9.0, h = 3.4
+                var (a, c) = mistOrb(rx, ry, rMax: 11.5, coreR: 2.3, peak: 0.32)
+                let (sa1, sc1) = beam(rx, ry, -L, 0, L, 0, halfW: 1.15, fadeStart: 0.0, fadeEnd: 0.0)
+                a = max(a, sa1); c = max(c, sc1)
+                for seg in [(-L, 0.0, -L+h, -h), (-L, 0.0, -L+h, h), (L, 0.0, L-h, -h), (L, 0.0, L-h, h)] {
+                    let (ba, bc) = beam(rx, ry, seg.0, seg.1, seg.2, seg.3, halfW: 1.15, fadeStart: 0.0, fadeEnd: 0.22)
+                    a = max(a, ba); c = max(c, bc)
+                }
+                let (da, dc) = mistOrb(rx, ry, rMax: 3.3, coreR: 1.5, peak: 0.55)
+                return tintCore(cr, cg, cb, min(0.96, a + da), max(c, dc))
+            }
+        }
+
+        let resizeWEImgs   = makeResizeImgs(angle: 0)
+        let resizeNSImgs   = makeResizeImgs(angle: .pi * 0.5)
+        let resizeNWSEImgs = makeResizeImgs(angle: .pi * 0.25)
+        let resizeNESWImgs = makeResizeImgs(angle: -.pi * 0.25)
+
+        let crosshairImgs = makeRetinaPair(pts: utilPts) { x, y, s in
+            let cx = s * 0.5
+            let inv = (s / utilPtsD) * uScale
+            let lx = (x - cx) / inv
+            let ly = (y - cx) / inv
+            let gap = 2.6, end = 9.8
+            var (a, c) = mistOrb(lx, ly, rMax: 11.0, coreR: 1.5, peak: 0.16)
+            for seg in [(-end, 0.0, -gap, 0.0), (gap, 0.0, end, 0.0), (0.0, -end, 0.0, -gap), (0.0, gap, 0.0, end)] {
+                let (ba, bc) = beam(lx, ly, seg.0, seg.1, seg.2, seg.3, halfW: 1.18, fadeStart: 0.22, fadeEnd: 0.22)
+                a = max(a, ba); c = max(c, bc)
+            }
+            let (da, dc) = mistOrb(lx, ly, rMax: 1.6, coreR: 0.9, peak: 0.88)
+            return tintCore(cr, cg, cb, max(a, da), max(c, dc))
+        }
+
+        let moveImgs = makeRetinaPair(pts: utilPts) { x, y, s in
+            let cx = s * 0.5
+            let inv = (s / utilPtsD) * uScale
+            let lx = (x - cx) / inv
+            let ly = (y - cx) / inv
+            let L = 9.2, h = 2.8
+            var (a, c) = mistOrb(lx, ly, rMax: 11.8, coreR: 2.2, peak: 0.28)
+            let (h1, hc1) = beam(lx, ly, -L, 0, L, 0, halfW: 1.1, fadeStart: 0, fadeEnd: 0)
+            let (v1, vc1) = beam(lx, ly, 0, -L, 0, L, halfW: 1.1, fadeStart: 0, fadeEnd: 0)
+            a = max(a, max(h1, v1)); c = max(c, max(hc1, vc1))
+            for seg in [(-L,0.0,-L+h,-h),(-L,0.0,-L+h,h),(L,0.0,L-h,-h),(L,0.0,L-h,h),(0.0,-L,-h,-L+h),(0.0,-L,h,-L+h),(0.0,L,-h,L-h),(0.0,L,h,L-h)] {
+                let (ba, bc) = beam(lx, ly, seg.0, seg.1, seg.2, seg.3, halfW: 1.1, fadeStart: 0.0, fadeEnd: 0.22)
+                a = max(a, ba); c = max(c, bc)
+            }
+            let (da, dc) = mistOrb(lx, ly, rMax: 3.0, coreR: 1.5, peak: 0.55)
+            return tintCore(cr, cg, cb, min(0.96, a + da), max(c, dc))
+        }
+
+        // #12 Busy / Wait: pure graceful fading crescent arc (NO center dot!)
+        let waitImgs = makeRetinaPair(pts: utilPts) { x, y, s in
+            let cx = s * 0.5
+            let inv = (s / utilPtsD) * uScale
+            let lx = (x - cx) / inv
+            let ly = (y - cx) / inv
+            let d = hypot(lx, ly)
+            var ang = atan2(ly, lx) + .pi * 0.5
+            if ang < 0 { ang += .pi * 2.0 }
+            let tail = ang < (.pi * 1.48) ? pow(ang / (.pi * 1.48), 0.85) : 0.0
+            let headFade = ang > (.pi * 1.34) && ang < (.pi * 1.48) ? (1.0 - (ang - .pi * 1.34) / (.pi * 0.14)) : 1.0
+            let arcA = pow(max(0.0, 1.0 - abs(d - 7.6) / 1.65), 1.55) * 0.94 * tail * headFade
+            let auraA = pow(max(0.0, 1.0 - d / 11.8), 2.6) * (isDarkUI ? 0.22 : 0.16)
+            return tintCore(cr, cg, cb, min(0.96, arcA + auraA), arcA)
+        }
+
+        let notAllowedImgs = makeRetinaPair(pts: utilPts) { x, y, s in
+            let cx = s * 0.5
+            let inv = (s / utilPtsD) * uScale
+            let lx = (x - cx) / inv
+            let ly = (y - cx) / inv
+            let d = hypot(lx, ly)
+            let ringA = pow(max(0.0, 1.0 - abs(d - 7.0) / 1.55), 1.6) * 0.92
+            let auraA = pow(max(0.0, 1.0 - d / 11.4), 2.5) * 0.24
+            let (slashA, slashC) = beam(lx, ly, -4.8, -4.8, 4.8, 4.8, halfW: 1.25, fadeStart: 0.10, fadeEnd: 0.10)
+            let rr = isDarkUI ? 0.98 : 0.90, rg = isDarkUI ? 0.48 : 0.36, rb = isDarkUI ? 0.48 : 0.38
+            return tintCore(rr, rg, rb, min(0.96, max(ringA, slashA) + auraA * 0.6), max(ringA, slashC))
+        }
+
+        let copyImgs = makeRetinaPair(pts: utilPts) { x, y, s in
+            let cx = s * 0.5
+            let inv = (s / utilPtsD) * uScale
+            let lx = (x - cx) / inv
+            let ly = (y - cx) / inv
+            let (dotA, dotC) = mistOrb(lx + 2.2, ly + 2.2, rMax: 8.4, coreR: 3.0, peak: 0.84)
+            let px = lx - 5.6, py = ly - 5.2
+            let (p1, c1) = beam(px, py, -3.4, 0, 3.4, 0, halfW: 1.12, fadeStart: 0.16, fadeEnd: 0.16)
+            let (p2, c2) = beam(px, py, 0, -3.4, 0, 3.4, halfW: 1.12, fadeStart: 0.16, fadeEnd: 0.16)
+            let plusA = max(p1, p2)
+            let totalA = min(0.96, dotA + plusA)
+            if totalA < 0.002 { return (0, 0, 0, 0) }
+            let wPlus = plusA / max(0.001, dotA + plusA)
+            let mr = isDarkUI ? 0.38 : 0.22, mg = isDarkUI ? 0.90 : 0.76, mb = isDarkUI ? 0.66 : 0.52
+            return tintCore(cr * (1.0 - wPlus) + mr * wPlus, cg * (1.0 - wPlus) + mg * wPlus, cb * (1.0 - wPlus) + mb * wPlus, totalA, max(dotC, max(c1, c2)))
+        }
+
+        // #16 & #17 ZoomIn (+) / ZoomOut (-)
+        func makeZoomImgs(isPlus: Bool) -> [CGImage] {
+            return makeRetinaPair(pts: utilPts) { x, y, s in
+                let cx = s * 0.5
+                let inv = (s / utilPtsD) * uScale
+                let lx = (x - cx) / inv + 1.2
+                let ly = (y - cx) / inv + 1.2
+                let d = hypot(lx, ly)
+                let ring = pow(max(0.0, 1.0 - abs(d - 6.4) / 1.4), 1.55) * 0.90
+                let aura = pow(max(0.0, 1.0 - d / 10.6), 2.4) * 0.24
+                let (hA, hC) = beam(lx, ly, 4.6, 4.6, 8.6, 8.6, halfW: 1.25, fadeStart: 0.0, fadeEnd: 0.18)
+                let (mA, mC) = beam(lx, ly, -3.0, 0, 3.0, 0, halfW: 1.05, fadeStart: 0.14, fadeEnd: 0.14)
+                var symA = mA, symC = mC
+                if isPlus {
+                    let (vA, vC) = beam(lx, ly, 0, -3.0, 0, 3.0, halfW: 1.05, fadeStart: 0.14, fadeEnd: 0.14)
+                    symA = max(symA, vA); symC = max(symC, vC)
+                }
+                let a = min(0.96, max(max(ring, hA), symA) + aura * 0.65)
+                return tintCore(cr, cg, cb, a, max(max(ring, hC), symC))
+            }
+        }
+        let zoomInImgs  = makeZoomImgs(isPlus: true)
+        let zoomOutImgs = makeZoomImgs(isPlus: false)
+
+        // #18 Help (?): soft mist dot + crisp rounded SF '?' glyph with luminous mist glow (zero broken hook!)
+        func makeHelpImgs() -> [CGImage] {
+            let cs = CGColorSpaceCreateDeviceRGB()
+            var out: [CGImage] = []
+            for scale in [1.0, 2.0] {
+                let pxSize = max(32, Int(round(Double(utilPts) * scale)))
+                guard let ctx = CGContext(
+                    data: nil, width: pxSize, height: pxSize, bitsPerComponent: 8,
+                    bytesPerRow: pxSize * 4, space: cs,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { continue }
+                let s = CGFloat(pxSize)
+                let sc = s / 32.0
+                let col = NSColor(calibratedRed: CGFloat(cr), green: CGFloat(cg), blue: CGFloat(cb), alpha: 0.96)
+                let haloCol = NSColor(calibratedRed: CGFloat(cr), green: CGFloat(cg), blue: CGFloat(cb), alpha: isDarkUI ? 0.55 : 0.34).cgColor
+
+                // Soft mist dot on upper-left
+                ctx.saveGState()
+                let dotCenter = CGPoint(x: s * 0.40, y: s * 0.56)
+                let dotGrad = CGGradient(colorsSpace: cs, colors: [
+                    NSColor(calibratedRed: CGFloat(isDarkUI ? min(1, cr + 0.35) : cr), green: CGFloat(isDarkUI ? min(1, cg + 0.35) : cg), blue: CGFloat(isDarkUI ? min(1, cb + 0.35) : cb), alpha: 0.95).cgColor,
+                    col.withAlphaComponent(0.45).cgColor,
+                    col.withAlphaComponent(0.0).cgColor,
+                ] as CFArray, locations: [0, 0.42, 1.0])!
+                ctx.drawRadialGradient(dotGrad, startCenter: dotCenter, startRadius: 0, endCenter: dotCenter, endRadius: 8.2 * sc, options: [])
+                ctx.restoreGState()
+
+                // Crisp rounded '?' nestled cleanly at bottom-right
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+                ctx.saveGState()
+                ctx.setShadow(offset: .zero, blur: 2.5 * sc, color: haloCol)
+                let qFont = NSFont.systemFont(ofSize: 13.5 * sc, weight: .semibold)
+                let qAttr = NSAttributedString(string: "?", attributes: [.font: qFont, .foregroundColor: col])
+                qAttr.draw(at: NSPoint(x: s * 0.54, y: s * 0.14))
+                ctx.restoreGState()
+                NSGraphicsContext.restoreGraphicsState()
+
+                if let img = ctx.makeImage() { out.append(img) }
+            }
+            return out.isEmpty ? arrowImgs : out
+        }
+        let helpImgs = makeHelpImgs()
 
         let mapping: [(String, [CGImage], Int)] = [
             ("com.apple.coregraphics.Arrow", arrowImgs, dotPts),
             ("com.apple.coregraphics.ArrowS", arrowImgs, dotPts),
+            ("com.apple.coregraphics.ArrowCtx", arrowImgs, dotPts),
+            ("com.apple.coregraphics.Alias", arrowImgs, dotPts),
+            ("com.apple.coregraphics.Copy", copyImgs, utilPts),
+            ("com.apple.coregraphics.Move", moveImgs, utilPts),
+            ("com.apple.cursor.0",  arrowImgs, dotPts),
+            ("com.apple.cursor.1",  arrowImgs, dotPts),
+            ("com.apple.cursor.2",  arrowImgs, dotPts),
+            ("com.apple.cursor.6",  arrowImgs, dotPts),
+            ("com.apple.cursor.9",  arrowImgs, dotPts),
+            ("com.apple.cursor.10", arrowImgs, dotPts),
+            ("com.apple.cursor.14", arrowImgs, dotPts),
+            ("com.apple.cursor.15", arrowImgs, dotPts),
+            ("com.apple.cursor.16", arrowImgs, dotPts),
+            ("com.apple.cursor.24", arrowImgs, dotPts),
+            ("com.apple.cursor.25", arrowImgs, dotPts),
+            ("com.apple.cursor.40", helpImgs, utilPts),
+            ("com.apple.cursor.42", zoomInImgs, utilPts),
+            ("com.apple.cursor.43", zoomOutImgs, utilPts),
             ("com.apple.coregraphics.PointingHand", pointingImgs, dotPts),
             ("com.apple.cursor.13", pointingImgs, dotPts),
             ("com.apple.coregraphics.IBeam", ibeamImgs, ibPts),
             ("com.apple.coregraphics.IBeamS", ibeamImgs, ibPts),
             ("com.apple.coregraphics.IBeamXOR", ibeamImgs, ibPts),
             ("com.apple.coregraphics.IBeamXORS", ibeamImgs, ibPts),
-            ("com.apple.cursor.26", ibeamImgs, ibPts),
-            ("com.apple.cursor.11", handImgs, dotPts),
-            ("com.apple.cursor.12", handImgs, dotPts),
+            ("com.apple.cursor.26", ibeamVertImgs, ibPts),
+            ("com.apple.cursor.11", closedHandImgs, handPts),
+            ("com.apple.cursor.12", openHandImgs, handPts),
+            ("com.apple.cursor.3",  notAllowedImgs, utilPts),
+            ("com.apple.cursor.4",  waitImgs, utilPts),
+            ("com.apple.coregraphics.Wait", waitImgs, utilPts),
+            ("com.apple.cursor.5",  copyImgs, utilPts),
+            ("com.apple.cursor.7",  crosshairImgs, utilPts),
+            ("com.apple.cursor.8",  crosshairImgs, utilPts),
+            ("com.apple.cursor.20", crosshairImgs, utilPts),
+            ("com.apple.cursor.41", crosshairImgs, utilPts),
+            // Exact Apple-verified _coreCursorType IDs for all 4 resize axes!
+            // Horizontal (↔): 17, 18, 19, 27 (East), 28 (EastWest), 38 (West)
+            ("com.apple.cursor.17", resizeWEImgs, utilPts),
+            ("com.apple.cursor.18", resizeWEImgs, utilPts),
+            ("com.apple.cursor.19", resizeWEImgs, utilPts),
+            ("com.apple.cursor.27", resizeWEImgs, utilPts),
+            ("com.apple.cursor.28", resizeWEImgs, utilPts),
+            ("com.apple.cursor.38", resizeWEImgs, utilPts),
+            // Vertical (↕): 21, 22, 23, 31 (North), 32 (NorthSouth), 36 (South)
+            ("com.apple.cursor.21", resizeNSImgs, utilPts),
+            ("com.apple.cursor.22", resizeNSImgs, utilPts),
+            ("com.apple.cursor.23", resizeNSImgs, utilPts),
+            ("com.apple.cursor.31", resizeNSImgs, utilPts),
+            ("com.apple.cursor.32", resizeNSImgs, utilPts),
+            ("com.apple.cursor.36", resizeNSImgs, utilPts),
+            // Diagonal NW-SE (⤢): 33 (NW), 34 (NW-SE), 35 (SE)
+            ("com.apple.cursor.33", resizeNWSEImgs, utilPts),
+            ("com.apple.cursor.34", resizeNWSEImgs, utilPts),
+            ("com.apple.cursor.35", resizeNWSEImgs, utilPts),
+            // Diagonal NE-SW (⤡): 29 (NE), 30 (NE-SW, bottom-left / top-right!), 37 (SW)
+            ("com.apple.cursor.29", resizeNESWImgs, utilPts),
+            ("com.apple.cursor.30", resizeNESWImgs, utilPts),
+            ("com.apple.cursor.37", resizeNESWImgs, utilPts),
+            ("com.apple.cursor.39", moveImgs, utilPts),
         ]
 
         let cid = getMainConn()
@@ -217,8 +589,8 @@ final class SystemCapeManager {
         return isApplied
     }
 
-    /// Loads a genuine immutable macOS built-in cursor PDF from HIServices.framework.
-    private func loadSystemPDFCursor(folder: String) -> ([CGImage], CGSize, CGPoint)? {
+    /// Loads a genuine immutable macOS built-in cursor PDF from HIServices.framework (including frameCount/delay).
+    private func loadSystemPDFCursor(folder: String) -> ([CGImage], CGSize, CGPoint, Int, Double)? {
         let base = "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors/\(folder)"
         let pdfURL = URL(fileURLWithPath: "\(base)/cursor.pdf")
         let plistURL = URL(fileURLWithPath: "\(base)/info.plist")
@@ -226,13 +598,18 @@ final class SystemCapeManager {
 
         let size = img.size
         var hot = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
+        var frames = 1
+        var delay = 1.0
         if let data = try? Data(contentsOf: plistURL),
            let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
             let hx = (info["hotx"] as? Double) ?? Double(hot.x)
             let hy = (info["hoty"] as? Double) ?? Double(hot.y)
             hot = CGPoint(x: hx, y: hy)
+            if let f = info["frames"] as? Int, f > 1 { frames = f }
+            if let d = info["delay"] as? Double, d > 0 { delay = d }
         }
 
+        let frameSize = CGSize(width: size.width, height: size.height / CGFloat(frames))
         var out: [CGImage] = []
         for scale in [1.0, 2.0] {
             let w = max(1, Int(round(size.width * scale)))
@@ -251,11 +628,11 @@ final class SystemCapeManager {
                 if let cg = ctx.makeImage() { out.append(cg) }
             }
         }
-        return out.isEmpty ? nil : (out, size, hot)
+        return out.isEmpty ? nil : (out, frameSize, hot, frames, delay)
     }
 
     /// Renders a crisp Retina macOS classic black arrow with white outline (never polluted by WindowServer cache).
-    private func makeClassicMacArrow() -> ([CGImage], CGSize, CGPoint) {
+    private func makeClassicMacArrow() -> ([CGImage], CGSize, CGPoint, Int, Double) {
         let size = CGSize(width: 24, height: 24)
         let hot = CGPoint(x: 4, y: 3)
         var out: [CGImage] = []
@@ -302,10 +679,10 @@ final class SystemCapeManager {
 
             if let cg = ctx.makeImage() { out.append(cg) }
         }
-        return (out, size, hot)
+        return (out, size, hot, 1, 1.0)
     }
 
-    /// Restores genuine macOS system cursors cleanly into WindowServer.
+    /// Restores all genuine macOS system cursors cleanly into WindowServer.
     func restoreDefaults() {
         guard let getMainConn = loadSymbol("CGSMainConnectionID", as: CGSMainConnectionIDFn.self),
               let registerFn = loadSymbol("CGSRegisterCursorWithImages", as: CGSRegisterCursorWithImagesFn.self) else {
@@ -314,15 +691,46 @@ final class SystemCapeManager {
         let cid = getMainConn()
 
         let arrow = makeClassicMacArrow()
-        let pointing = loadSystemPDFCursor(folder: "macos27/pointinghand") ?? loadSystemPDFCursor(folder: "pointinghand") ?? arrow
-        let ibeam = loadSystemPDFCursor(folder: "ibeamhorizontal") ?? arrow
-        let ibeamVertLayout = loadSystemPDFCursor(folder: "ibeamvertical") ?? ibeam
-        let closedHand = loadSystemPDFCursor(folder: "macos27/closedhand") ?? loadSystemPDFCursor(folder: "closedhand") ?? arrow
-        let openHand = loadSystemPDFCursor(folder: "macos27/openhand") ?? loadSystemPDFCursor(folder: "openhand") ?? arrow
+        func loadSys(_ name: String) -> ([CGImage], CGSize, CGPoint, Int, Double) {
+            return loadSystemPDFCursor(folder: "macos27/\(name)")
+                ?? loadSystemPDFCursor(folder: name)
+                ?? arrow
+        }
 
-        let defaults: [(String, ([CGImage], CGSize, CGPoint))] = [
+        let pointing = loadSys("pointinghand")
+        let ibeam = loadSys("ibeamhorizontal")
+        let ibeamVertLayout = loadSys("ibeamvertical")
+        let closedHand = loadSys("closedhand")
+        let openHand = loadSys("openhand")
+        let notAllowed = loadSys("notallowed")
+        let busy = loadSys("busybutclickable")
+        let copyCur = loadSys("copy")
+        let crossCur = loadSys("cross")
+        let moveCur = loadSys("move")
+
+        let defaults: [(String, ([CGImage], CGSize, CGPoint, Int, Double))] = [
             ("com.apple.coregraphics.Arrow", arrow),
             ("com.apple.coregraphics.ArrowS", arrow),
+            ("com.apple.coregraphics.ArrowCtx", loadSys("contextualmenu")),
+            ("com.apple.coregraphics.Alias", loadSys("makealias")),
+            ("com.apple.coregraphics.Copy", copyCur),
+            ("com.apple.coregraphics.Move", moveCur),
+            ("com.apple.cursor.0",  arrow),
+            ("com.apple.cursor.1",  arrow),
+            ("com.apple.cursor.2",  loadSys("makealias")),
+            ("com.apple.cursor.6",  arrow),
+            ("com.apple.cursor.9",  arrow),
+            ("com.apple.cursor.10", arrow),
+            ("com.apple.cursor.14", arrow),
+            ("com.apple.cursor.15", arrow),
+            ("com.apple.cursor.16", arrow),
+            ("com.apple.cursor.20", crossCur),
+            ("com.apple.cursor.24", loadSys("contextualmenu")),
+            ("com.apple.cursor.25", arrow),
+            ("com.apple.cursor.40", loadSys("help")),
+            ("com.apple.cursor.41", loadSys("cell")),
+            ("com.apple.cursor.42", loadSys("zoomin")),
+            ("com.apple.cursor.43", loadSys("zoomout")),
             ("com.apple.coregraphics.PointingHand", pointing),
             ("com.apple.cursor.13", pointing),
             ("com.apple.coregraphics.IBeam", ibeam),
@@ -332,17 +740,46 @@ final class SystemCapeManager {
             ("com.apple.cursor.26", ibeamVertLayout),
             ("com.apple.cursor.11", closedHand),
             ("com.apple.cursor.12", openHand),
+            ("com.apple.cursor.3",  notAllowed),
+            ("com.apple.cursor.4",  busy),
+            ("com.apple.coregraphics.Wait", busy),
+            ("com.apple.cursor.5",  copyCur),
+            ("com.apple.cursor.7",  crossCur),
+            ("com.apple.cursor.8",  crossCur),
+            ("com.apple.cursor.17", loadSys("resizeleft")),
+            ("com.apple.cursor.18", loadSys("resizeright")),
+            ("com.apple.cursor.19", loadSys("resizeleftright")),
+            ("com.apple.cursor.21", loadSys("resizeup")),
+            ("com.apple.cursor.22", loadSys("resizedown")),
+            ("com.apple.cursor.23", loadSys("resizeupdown")),
+            ("com.apple.cursor.27", loadSys("resizeeast")),
+            ("com.apple.cursor.28", loadSys("resizeeastwest")),
+            ("com.apple.cursor.29", loadSys("resizenortheast")),
+            ("com.apple.cursor.30", loadSys("resizenortheastsouthwest")),
+            ("com.apple.cursor.31", loadSys("resizenorth")),
+            ("com.apple.cursor.32", loadSys("resizenorthsouth")),
+            ("com.apple.cursor.33", loadSys("resizenorthwest")),
+            ("com.apple.cursor.34", loadSys("resizenorthwestsoutheast")),
+            ("com.apple.cursor.35", loadSys("resizesoutheast")),
+            ("com.apple.cursor.36", loadSys("resizesouth")),
+            ("com.apple.cursor.37", loadSys("resizesouthwest")),
+            ("com.apple.cursor.38", loadSys("resizewest")),
+            ("com.apple.cursor.39", moveCur),
         ]
 
-        for (key, (imgs, size, hot)) in defaults {
+        for (key, (imgs, size, hot, frames, delay)) in defaults {
             guard !imgs.isEmpty else { continue }
             var seed: Int32 = 0
             let bounds = CGRect(x: hot.x, y: hot.y, width: size.width, height: size.height)
             _ = key.withCString { cName in
-                registerFn(cid, cName, true, true, 1, imgs as CFArray, size, hot, &seed, bounds, 1.0, 0)
+                registerFn(cid, cName, true, true, UInt(frames), imgs as CFArray, size, hot, &seed, bounds, delay, 0)
             }
         }
 
+        if idleDotHidden {
+            CGDisplayShowCursor(CGMainDisplayID())
+            idleDotHidden = false
+        }
         NSCursor.arrow.set()
         isApplied = false
     }
@@ -416,7 +853,7 @@ struct SpeciesMeta {
     let jsonObj: [String: Any]
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     private var overlayWindow: NSWindow!
     private var webView: WKWebView!
     private var settingsWindow: NSWindow?
@@ -434,6 +871,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var currentFollowSpeed: Double = 1.0
     private var currentDotScale: Double = 1.0
     private var currentIBeamScale: Double = 1.0
+    private var currentUtilScale: Double = 1.0
+    private var currentRestDelay: Double = 5.0
     private var pollenEnabled = true
     private var softCapeEnabled = true
     private var isPaused = false
@@ -483,10 +922,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         )
         wsCenter.addObserver(
             self,
-            selector: #selector(handleActiveAppChange),
+            selector: #selector(handleWorkspaceWakeOrSpaceChange),
             name: NSWorkspace.activeSpaceDidChangeNotification,
             object: nil
         )
+        wsCenter.addObserver(
+            self,
+            selector: #selector(handleWorkspaceWakeOrSpaceChange),
+            name: NSWorkspace.didWakeNotification,
+            object: nil
+        )
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(handleSystemThemeChanged),
+            name: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil
+        )
+    }
+
+    @objc private func handleSystemThemeChanged() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            self?.syncAppearance()
+            self?.syncSoftCapeState()
+        }
     }
 
     private func loadSavedPrefs() {
@@ -497,6 +955,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if d.object(forKey: "followSpeed") != nil { currentFollowSpeed = d.double(forKey: "followSpeed") }
         if d.object(forKey: "dotScale") != nil { currentDotScale = d.double(forKey: "dotScale") }
         if d.object(forKey: "ibeamScale") != nil { currentIBeamScale = d.double(forKey: "ibeamScale") }
+        if d.object(forKey: "utilScale") != nil { currentUtilScale = d.double(forKey: "utilScale") }
+        if d.object(forKey: "restDelay") != nil { currentRestDelay = d.double(forKey: "restDelay") }
         if d.object(forKey: "pollen") != nil { pollenEnabled = d.bool(forKey: "pollen") }
         if d.object(forKey: "softCape") != nil { softCapeEnabled = d.bool(forKey: "softCape") }
     }
@@ -509,6 +969,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         d.set(currentFollowSpeed, forKey: "followSpeed")
         d.set(currentDotScale, forKey: "dotScale")
         d.set(currentIBeamScale, forKey: "ibeamScale")
+        d.set(currentUtilScale, forKey: "utilScale")
+        d.set(currentRestDelay, forKey: "restDelay")
         d.set(pollenEnabled, forKey: "pollen")
         d.set(softCapeEnabled, forKey: "softCape")
     }
@@ -521,9 +983,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         overlayWindow.orderFrontRegardless()
     }
 
+    @objc private func handleWorkspaceWakeOrSpaceChange() {
+        overlayWindow.orderFrontRegardless()
+        if softCapeEnabled && !isPaused {
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale, utilScale: currentUtilScale)
+        }
+    }
+
     private func syncSoftCapeState() {
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale, utilScale: currentUtilScale)
         } else {
             capeManager.restoreDefaults()
         }
@@ -602,6 +1071,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         let handler = LocalAssetSchemeHandler(webRoot: bundledWebRoot)
         config.setURLSchemeHandler(handler, forURLScheme: "papillon")
         config.userContentController.add(self, name: "papillonOverlayReady")
+        config.userContentController.add(self, name: "papillonRestState")
 
         webView = WKWebView(frame: overlayWindow.contentView!.bounds, configuration: config)
         webView.autoresizingMask = [.width, .height]
@@ -634,6 +1104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         evalJS("window.PapillonBridge?.setFollowSpeed(\(currentFollowSpeed));")
         evalJS("window.PapillonBridge?.setDotScale(\(currentDotScale));")
         evalJS("window.PapillonBridge?.setIBeamScale(\(currentIBeamScale));")
+        evalJS("window.PapillonBridge?.setRestDelay(\(currentRestDelay));")
         evalJS("window.PapillonBridge?.setPollen(\(pollenEnabled ? "true" : "false"));")
         evalJS("window.PapillonBridge?.setMistDot(false);")
         syncAppearance()
@@ -996,6 +1467,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc private func openSettingsWindow() {
+        // Show Papillon icon in the macOS Dock while Preferences is open so user can easily Cmd+Tab or click Dock to bring it back!
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+            if let iconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+               let appIcon = NSImage(contentsOf: iconURL) {
+                NSApp.applicationIconImage = appIcon
+            }
+        }
         if let win = settingsWindow {
             NSApp.activate(ignoringOtherApps: true)
             win.makeKeyAndOrderFront(nil)
@@ -1011,6 +1490,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         )
         win.title = "Papillon 偏好设置"
         win.isReleasedWhenClosed = false
+        win.delegate = self
         win.center()
 
         let config = WKWebViewConfiguration()
@@ -1032,6 +1512,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         win.makeKeyAndOrderFront(nil)
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let win = settingsWindow, win.isVisible {
+            NSApp.activate(ignoringOtherApps: true)
+            win.makeKeyAndOrderFront(nil)
+        }
+        return true
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let win = notification.object as? NSWindow, win === settingsWindow {
+            // Return to clean menu-bar-only mode (hide Dock icon) once Preferences closes!
+            DispatchQueue.main.async { [weak self] in
+                NSApp.setActivationPolicy(.accessory)
+                self?.overlayWindow.orderFrontRegardless()
+            }
+        }
+    }
+
     private func pushStateToSettingsWindow() {
         guard let swv = settingsWebView else { return }
         let payload: [String: Any] = [
@@ -1044,6 +1542,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             "followSpeed": currentFollowSpeed,
             "dotScale": currentDotScale,
             "ibeamScale": currentIBeamScale,
+            "utilScale": currentUtilScale,
+            "restDelay": currentRestDelay,
             "softCapeEnabled": softCapeEnabled,
             "pollenEnabled": pollenEnabled,
             "isPaused": isPaused,
@@ -1060,6 +1560,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         if message.name == "papillonOverlayReady" {
             webLoaded = true
             syncOverlayBridgeState()
+            return
+        }
+        if message.name == "papillonRestState",
+           let body = message.body as? [String: Any],
+           let resting = body["resting"] as? Bool {
+            if softCapeEnabled && !isPaused {
+                let isTrueFS = activeScreen.map { isFrontmostAppTrueFullscreen(on: $0) } ?? false
+                capeManager.setIdleDotHidden(resting && !isTrueFS)
+            }
             return
         }
         guard let body = message.body as? [String: Any],
@@ -1114,6 +1623,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
                 dotUpdateWorkItem = work
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
             }
+        case "setUtilScale":
+            if let v = body["value"] as? Double {
+                currentUtilScale = v
+                savePrefs()
+                dotUpdateWorkItem?.cancel()
+                let work = DispatchWorkItem { [weak self] in
+                    self?.syncSoftCapeState()
+                }
+                dotUpdateWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
+            }
+        case "setRestDelay":
+            if let v = body["value"] as? Double {
+                currentRestDelay = v
+                evalJS("window.PapillonBridge?.setRestDelay(\(v));")
+                if v <= 0 {
+                    capeManager.setIdleDotHidden(false)
+                }
+                savePrefs()
+            }
         case "setSoftCape":
             if let v = body["value"] as? Bool {
                 softCapeEnabled = v
@@ -1150,6 +1679,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             currentFollowSpeed = 1.0
             currentDotScale = 1.0
             currentIBeamScale = 1.0
+            currentUtilScale = 1.0
+            currentRestDelay = 5.0
             pollenEnabled = true
             softCapeEnabled = true
             isPaused = false
@@ -1158,6 +1689,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             evalJS("window.PapillonBridge?.setFollowSpeed(\(currentFollowSpeed));")
             evalJS("window.PapillonBridge?.setDotScale(\(currentDotScale));")
             evalJS("window.PapillonBridge?.setIBeamScale(\(currentIBeamScale));")
+            evalJS("window.PapillonBridge?.setRestDelay(\(currentRestDelay));")
             evalJS("window.PapillonBridge?.setPollen(true);")
             evalJS("window.PapillonBridge?.setPaused(false);")
             syncSoftCapeState()
@@ -1174,7 +1706,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         currentSpeciesId = id
         evalJS("window.PapillonBridge?.setSpecies(\(jsString(id)));")
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale, utilScale: currentUtilScale)
         }
         savePrefs()
         updateStatusBarIcon()
@@ -1205,7 +1737,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         pushSpeciesToWeb()
         evalJS("window.PapillonBridge?.setSpecies(\(jsString(currentSpeciesId)));")
         if softCapeEnabled && !isPaused {
-            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale)
+            _ = capeManager.applySoftCursors(hexColor: currentAccentHex, dotScale: currentDotScale, ibeamScale: currentIBeamScale, utilScale: currentUtilScale)
         }
         updateStatusBarIcon()
         rebuildMenu()
@@ -1217,10 +1749,80 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         NSApp.terminate(nil)
     }
 
+    private var cursorHiddenByOS = false
+    private var visibilityTickCount = 0
+    private var lastMouseLoc: NSPoint = .zero
+    private var mouseIdleSince: TimeInterval = ProcessInfo.processInfo.systemUptime
+
+    private typealias CGCursorIsVisibleFn = @convention(c) () -> Int32
+    private lazy var cgCursorIsVisibleFn: CGCursorIsVisibleFn? = {
+        guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGCursorIsVisible") else { return nil }
+        return unsafeBitCast(sym, to: CGCursorIsVisibleFn.self)
+    }()
+
+    private func isFrontmostAppTrueFullscreen(on screen: NSScreen) -> Bool {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication else { return false }
+        let pid = frontApp.processIdentifier
+        guard let winList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return false
+        }
+        let sW = screen.frame.width
+        let sH = screen.frame.height
+        for info in winList {
+            guard let ownerPid = info[kCGWindowOwnerPID as String] as? pid_t, ownerPid == pid else { continue }
+            guard let layer = info[kCGWindowLayer as String] as? Int, layer == 0 else { continue }
+            guard let b = info[kCGWindowBounds as String] as? [String: CGFloat] else { continue }
+            let y = b["Y"] ?? 999
+            let w = b["Width"] ?? 0
+            let h = b["Height"] ?? 0
+            // True macOS fullscreen / fullscreen video covers the menu bar too (Y <= 1 and full screen height)
+            if y <= 1.0 && w >= sW - 2 && h >= sH - 2 {
+                return true
+            }
+        }
+        return false
+    }
+
     private func startEventTracking() {
         mouseTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             guard let self = self, self.webLoaded, !self.isPaused else { return }
             let loc = NSEvent.mouseLocation
+            let nowUptime = ProcessInfo.processInfo.systemUptime
+            if hypot(loc.x - self.lastMouseLoc.x, loc.y - self.lastMouseLoc.y) > 1.5 {
+                self.lastMouseLoc = loc
+                self.mouseIdleSince = nowUptime
+                self.capeManager.setIdleDotHidden(false)
+                if self.cursorHiddenByOS {
+                    self.cursorHiddenByOS = false
+                    NSAnimationContext.runAnimationGroup { ctx in
+                        ctx.duration = 0.18
+                        self.overlayWindow.animator().alphaValue = 1.0
+                    }
+                }
+            }
+
+            // ONLY auto-hide when BOTH in true fullscreen (covering menu bar) AND OS hides the cursor (e.g. fullscreen video)
+            self.visibilityTickCount += 1
+            if self.visibilityTickCount >= 15 {
+                self.visibilityTickCount = 0
+                let osVisible = self.cgCursorIsVisibleFn.map { $0() != 0 } ?? true
+                let isTrueFS = self.activeScreen.map { self.isFrontmostAppTrueFullscreen(on: $0) } ?? false
+                let shouldHide = isTrueFS && !osVisible
+                if shouldHide && !self.cursorHiddenByOS {
+                    self.cursorHiddenByOS = true
+                    NSAnimationContext.runAnimationGroup { ctx in
+                        ctx.duration = 0.28
+                        self.overlayWindow.animator().alphaValue = 0.0
+                    }
+                } else if !shouldHide && self.cursorHiddenByOS {
+                    self.cursorHiddenByOS = false
+                    NSAnimationContext.runAnimationGroup { ctx in
+                        ctx.duration = 0.18
+                        self.overlayWindow.animator().alphaValue = 1.0
+                    }
+                }
+            }
+            if self.cursorHiddenByOS { return }
 
             if let screen = NSScreen.screens.first(where: { NSMouseInRect(loc, $0.frame, false) }) {
                 if self.activeScreen !== screen {
@@ -1237,16 +1839,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         RunLoop.main.add(mouseTimer!, forMode: .common)
 
         if let m1 = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] _ in
+            self?.capeManager.setIdleDotHidden(false)
             self?.evalJS("window.PapillonBridge?.leftClick();")
         }) { globalMonitors.append(m1) }
 
         if let m2 = NSEvent.addGlobalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] _ in
+            self?.capeManager.setIdleDotHidden(false)
             self?.evalJS("window.PapillonBridge?.rightClick();")
         }) { globalMonitors.append(m2) }
 
         if let m3 = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel, handler: { [weak self] event in
             let dy = -event.scrollingDeltaY
             if abs(dy) > 0.5 {
+                self?.capeManager.setIdleDotHidden(false)
                 self?.evalJS(String(format: "window.PapillonBridge?.scroll(%.2f);", dy))
             }
         }) { globalMonitors.append(m3) }
@@ -1295,7 +1900,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     // MARK: - Check for Updates & One-Click Auto-Update (GitHub Releases)
     private func currentAppVersion() -> String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.2.0"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.3.0"
     }
 
     private func isVersionNewer(_ remote: String, than local: String) -> Bool {
