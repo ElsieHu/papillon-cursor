@@ -1992,7 +1992,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // MARK: - Check for Updates & One-Click Auto-Update (GitHub Releases)
     private func currentAppVersion() -> String {
-        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.3.1"
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.3.2"
     }
 
     private func isVersionNewer(_ remote: String, than local: String) -> Bool {

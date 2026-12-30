@@ -70,65 +70,110 @@
       color: var(--muted);
       margin: 0;
     }
-    /* Live 2.5D Butterfly Preview Stage */
+    /* Live 2.5D Magazine-Cover Butterfly Preview Stage (Diagonal Editorial) */
     .preview-stage {
       position: relative;
       width: 100%;
-      height: 186px;
-      border-radius: 10px;
+      height: 224px;
+      border-radius: 13px;
       background:
-        radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 66%),
+        radial-gradient(circle at 50% 54%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, transparent 68%),
         var(--stage);
       border: 1px solid var(--border);
       overflow: hidden;
+      cursor: pointer;
+    }
+    .preview-wm {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 20px 14px 20px;
+      pointer-events: none;
+      user-select: none;
+    }
+    .preview-wm span {
+      font-family: "Cormorant Garamond", "Georgia", "Times New Roman", serif;
+      font-style: italic;
+      font-size: 40px;
+      line-height: 0.92;
+      letter-spacing: -0.02em;
+      color: color-mix(in srgb, var(--ink) 7.5%, transparent);
+      white-space: nowrap;
+    }
+    .preview-wm .wm-2 {
+      align-self: flex-end;
+      margin-top: 2px;
     }
     #preview-canvas {
+      position: relative;
+      z-index: 2;
       width: 100%;
       height: 100%;
       display: block;
     }
-    .preview-meta {
+    .preview-top-bar {
       position: absolute;
-      left: 11px;
-      bottom: 8px;
+      top: 11px;
+      left: 15px;
+      right: 15px;
+      z-index: 3;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
       pointer-events: none;
+      user-select: none;
     }
-    .preview-meta strong {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 600;
-      line-height: 1.25;
-    }
-    .preview-meta span {
-      display: block;
-      font-size: 10.5px;
+    .preview-num {
+      flex: 0 0 auto;
+      font-family: "Cormorant Garamond", "Georgia", serif;
+      font-style: italic;
+      font-size: 12px;
+      letter-spacing: 0.04em;
       color: var(--muted);
+      opacity: 0.88;
     }
-    .pose-switch {
+    .preview-desc {
+      max-width: 248px;
+      text-align: right;
+      font-size: 10.5px;
+      line-height: 1.5;
+      color: var(--muted);
+      opacity: 0.86;
+    }
+    .preview-masthead {
       position: absolute;
-      top: 8px;
-      right: 8px;
-      display: inline-flex;
-      padding: 2px;
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--card) 86%, transparent);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(8px);
+      left: 15px;
+      right: 15px;
+      bottom: 12px;
+      z-index: 3;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      user-select: none;
     }
-    .pose-switch button {
-      appearance: none;
-      border: none;
-      background: transparent;
-      color: var(--muted);
+    .preview-masthead strong {
+      display: block;
+      font-family: "Noto Serif SC", "Songti SC", "STSong", serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+    .preview-phase-tag {
+      flex: 0 0 auto;
       font-size: 10.5px;
-      font-weight: 500;
-      padding: 3px 8px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .pose-switch button.active {
-      background: var(--accent);
-      color: #fff;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      opacity: 0.72;
+      pointer-events: none;
+      user-select: none;
     }
     .species-grid {
       display: flex;
@@ -348,15 +393,19 @@
         <p class="section-title">品种</p>
       </div>
 
-      <div class="preview-stage">
-        <canvas id="preview-canvas"></canvas>
-        <div class="pose-switch" id="pose-switch">
-          <button data-pose="cruise" class="active">展翅飞翔</button>
-          <button data-pose="rest">合翅背面</button>
+      <div class="preview-stage" id="preview-stage" title="点击切换飞翔 / 小憩">
+        <div class="preview-wm" aria-hidden="true">
+          <span id="preview-wm-1">Morpho</span>
+          <span class="wm-2" id="preview-wm-2">helena</span>
         </div>
-        <div class="preview-meta">
-          <strong id="preview-name">月光闪蝶</strong>
-          <span id="preview-desc">宽阔天鹅绒波浪翅缘 · 靛蓝虹彩光泽</span>
+        <canvas id="preview-canvas"></canvas>
+        <div class="preview-top-bar">
+          <span class="preview-num" id="preview-num">No. 01</span>
+          <span class="preview-desc" id="preview-desc">南美洲秘鲁国蝶 · 翅面鳞片具纳米结构色</span>
+        </div>
+        <div class="preview-masthead">
+          <strong id="preview-name">光明女神闪蝶</strong>
+          <span class="preview-phase-tag" id="preview-phase-tag">飞翔</span>
         </div>
       </div>
 
@@ -494,6 +543,7 @@
   <script type="module">
     import { SPECIES, getSpeciesById, registerSpeciesList } from './src/species.js';
     import { getClipById, renderButterfly, DEFAULT_PHYSICS } from './src/wingPhysics.js';
+    import { ButterflyController } from './src/butterflyController.js';
 
     function emit(action, value) {
       const payload = { action, value };
@@ -506,9 +556,13 @@
 
     const canvas = document.getElementById('preview-canvas');
     const ctx = canvas.getContext('2d');
+    const previewStage = document.getElementById('preview-stage');
+    const previewPhaseTag = document.getElementById('preview-phase-tag');
+    const previewNum = document.getElementById('preview-num');
+    const previewWm1 = document.getElementById('preview-wm-1');
+    const previewWm2 = document.getElementById('preview-wm-2');
     const previewName = document.getElementById('preview-name');
     const previewDesc = document.getElementById('preview-desc');
-    const poseSwitch = document.getElementById('pose-switch');
     const grid = document.getElementById('species-grid');
     const styleGrid = document.getElementById('style-grid');
 
@@ -566,8 +620,43 @@
     let hoveredId = null;
     let selectedStyle = 'natural';
     let hoveredStyle = null;
-    let previewPoseId = 'cruise';
-    let previewTime = 0;
+
+    // Scheme C: Single continuous ButterflyController simulating real desktop usage!
+    // Soft-glow dot glides gently -> butterfly follows -> dot stops -> dot fades out & butterfly settles into rest!
+    const previewCtrl = new ButterflyController();
+    previewCtrl.physics = { ...DEFAULT_PHYSICS };
+    previewCtrl.scale = 1.32;
+    previewCtrl.followSpeed = 0.92;
+    previewCtrl.dotScale = 1.05;
+    previewCtrl.showHotspot = true;
+    previewCtrl.alwaysShowAnchor = true;
+    previewCtrl.pollenEnabled = true;
+    previewCtrl.restDelayBase = 0.75;
+
+    let previewPhase = 'fly'; // 'fly' | 'rest'
+    let phaseTimer = 0;
+    let settledRestTime = 0;
+    let flyAngle = 0;
+    let curX = 190;
+    let curY = 92;
+    let initedPos = false;
+    const FLY_DUR = 4.0;
+    const REST_DUR = 8.5;
+
+    function setPreviewPhase(nextPhase, quickSettle = false) {
+      previewPhase = nextPhase;
+      phaseTimer = 0;
+      settledRestTime = 0;
+      previewPhaseTag.textContent = nextPhase === 'rest' ? '小憩' : '飞翔';
+      if (nextPhase === 'rest' && quickSettle) {
+        // Gently speed up settling without teleporting or cutting!
+        previewCtrl.stillTime = Math.max(previewCtrl.stillTime, 0.55);
+      }
+    }
+
+    previewStage.addEventListener('click', () => {
+      setPreviewPhase(previewPhase === 'fly' ? 'rest' : 'fly', true);
+    });
 
     function resizePreview() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -581,11 +670,44 @@
     window.addEventListener('resize', resizePreview);
     resizePreview();
 
+    function formatBalancedDesc(text) {
+      const s = String(text || '').trim();
+      if (s.length <= 16) return s;
+      // Split cleanly at the natural punctuation (， or ·) closest to the midpoint so no word is ever split mid-word!
+      const mid = s.length * 0.52;
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      for (let i = 4; i < s.length - 4; i++) {
+        const ch = s[i];
+        if (ch === '，' || ch === '。' || ch === '·') {
+          const d = Math.abs(i - mid);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+      }
+      if (bestIdx > 0) {
+        const sep = s[bestIdx];
+        const line1 = (sep === '·' ? s.slice(0, bestIdx) : s.slice(0, bestIdx + 1)).trim();
+        const line2 = s.slice(bestIdx + 1).trim();
+        if (line1 && line2) {
+          const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          return `${esc(line1)}<br/>${esc(line2)}`;
+        }
+      }
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     function updatePreviewLabels() {
       const sp = getSpeciesById(hoveredId || selectedId);
+      const idx = Math.max(0, SPECIES.findIndex((s) => s.id === sp.id));
+      previewNum.textContent = `No. ${String(idx + 1).padStart(2, '0')}`;
       previewName.textContent = sp.name;
-      const parts = [sp.trait, sp.desc || sp.latin].filter(Boolean);
-      previewDesc.textContent = parts.join(' · ');
+      previewDesc.innerHTML = formatBalancedDesc(sp.desc || sp.latin || '');
+      const latinParts = String(sp.latin || 'Papillon').trim().split(/\s+/);
+      previewWm1.textContent = latinParts[0] || '';
+      previewWm2.textContent = latinParts.slice(1).join(' ') || '';
       document.documentElement.style.setProperty('--accent', sp.accent || '#3464b8');
     }
 
@@ -608,6 +730,7 @@
           hoveredId = null;
           renderGrid();
           updatePreviewLabels();
+          setPreviewPhase('fly', false);
           emit('setSpecies', sp.id);
         });
         grid.appendChild(btn);
@@ -620,24 +743,21 @@
         const btn = document.createElement('button');
         btn.className = 'sp-btn' + (st.id === selectedStyle ? ' active' : '');
         btn.textContent = st.label;
-        btn.addEventListener('pointerenter', () => { hoveredStyle = st.id; });
+        btn.addEventListener('pointerenter', () => {
+          hoveredStyle = st.id;
+          setPreviewPhase('rest', true);
+        });
         btn.addEventListener('pointerleave', () => { hoveredStyle = null; });
         btn.addEventListener('click', () => {
           selectedStyle = st.id;
           hoveredStyle = null;
           renderStyleGrid();
+          setPreviewPhase('rest', true);
           emit('setArtStyle', st.id);
         });
         styleGrid.appendChild(btn);
       }
     }
-
-    poseSwitch.querySelectorAll('button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        previewPoseId = btn.dataset.pose;
-        poseSwitch.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
-      });
-    });
 
     function formatFollow(v) {
       if (v >= 2.85) return '紧跟无延迟';
@@ -760,44 +880,83 @@
     });
     document.getElementById('btn-reset').addEventListener('click', () => emit('resetDefaults', true));
 
-    // Live 2.5D Preview Loop
+    // Live 2.5D Continuous Mini-Desktop Preview Loop (zero sudden cuts!)
     let lastTs = performance.now();
     const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
     function tick(now) {
+      requestAnimationFrame(tick);
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
-      previewTime += dt;
+      phaseTimer += dt;
 
       const rect = canvas.parentElement.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect.width, rect.height);
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const activeSt = hoveredStyle || selectedStyle;
+      const cx = rect.width * 0.48;
+      const cy = rect.height * (activeSt === 'hologram' ? 0.66 : 0.56);
+
+      if (!initedPos) {
+        curX = cx - 40;
+        curY = cy;
+        previewCtrl.x = curX + 24;
+        previewCtrl.y = curY + 18;
+        previewCtrl.targetX = curX;
+        previewCtrl.targetY = curY;
+        initedPos = true;
+      }
+
+      if (previewPhase === 'fly') {
+        // One slow, serene elliptical glide of the virtual cursor dot
+        flyAngle += dt * 1.32;
+        const rx = Math.min(58, rect.width * 0.16);
+        const ry = 20;
+        const goalX = cx + Math.cos(flyAngle) * rx;
+        const goalY = cy - 6 + Math.sin(flyAngle) * ry;
+        const smooth = 1 - Math.exp(-3.6 * dt);
+        curX += (goalX - curX) * smooth;
+        curY += (goalY - curY) * smooth;
+        previewCtrl.setTarget(curX, curY, false);
+        // Never trigger false mid-flight mini-rest at the slow turning ends of the oval!
+        previewCtrl.stillTime = 0;
+        if (phaseTimer >= FLY_DUR) {
+          setPreviewPhase('rest', false);
+        }
+      } else {
+        // Smoothly glide the virtual cursor dot to center and come to a calm halt -> single clean rest!
+        const distToCenter = Math.hypot(cx - curX, cy - curY);
+        if (distToCenter > 1.5) {
+          const smooth = 1 - Math.exp(-5.0 * dt);
+          curX += (cx - curX) * smooth;
+          curY += (cy - curY) * smooth;
+          previewCtrl.setTarget(curX, curY, false);
+        } else if (previewCtrl.restBlend > 0.65) {
+          // Only start counting the 8.5s rest showcase AFTER the butterfly has truly settled!
+          settledRestTime += dt;
+        }
+        if (settledRestTime >= REST_DUR && !hoveredStyle) {
+          setPreviewPhase('fly', false);
+        }
+      }
+
+      // Never trigger accidental shake-orbit inside the small preview stage
+      previewCtrl.shakeReversals = [];
 
       const sp = getSpeciesById(hoveredId || selectedId);
-      const clip = getClipById(previewPoseId);
-      const u = (previewTime % clip.duration) / clip.duration;
-      const pose = clip.sample(u);
-      const isRest = previewPoseId === 'rest';
+      previewCtrl.artStyle = hoveredStyle || selectedStyle;
+      previewCtrl.pollenEnabled = inPollen.checked;
 
-      renderButterfly(ctx, {
-        x: rect.width * 0.52,
-        y: rect.height * (isRest ? 0.56 : 0.48),
-        scale: isRest ? 1.55 : 1.48,
-        yaw: isRest ? -0.68 : -0.35,
-        pose,
-        species: sp,
-        physics: DEFAULT_PHYSICS,
-        tiltDeg: isRest ? 52 : 28,
-        showRig: false,
-        showHotspot: false,
-        isDark: darkMq.matches,
-        artStyle: hoveredStyle || selectedStyle,
-      });
+      // Sync top-right subtle badge with the butterfly's true resting transition
+      previewPhaseTag.textContent = previewCtrl.restBlend > 0.35 ? '小憩' : '飞翔';
 
-      requestAnimationFrame(tick);
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      const pose = previewCtrl.update(dt, sp);
+      previewCtrl.render(ctx, pose, sp, darkMq.matches);
     }
 
     renderGrid();
     renderStyleGrid();
     updatePreviewLabels();
+    setPreviewPhase('fly', false);
     emit('settingsReady', true);
     requestAnimationFrame(tick);
   </script>

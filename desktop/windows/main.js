@@ -496,7 +496,7 @@ function pushStateToSettingsWindow() {
     pollenEnabled,
     isPaused,
     launchAtLogin: app.getLoginItemSettings().openAtLogin,
-    appVersion: app.getVersion() || '1.3.1',
+    appVersion: app.getVersion() || '1.3.2',
   };
   settingsWin.webContents
     .executeJavaScript(`window.SettingsBridge?.setState(${JSON.stringify(payload)});`)
@@ -872,8 +872,20 @@ function createOverlayWindow() {
     syncSoftCapeState(false);
   });
 
+  let topmostTick = 0;
   mouseTimer = setInterval(() => {
     if (isPaused || !overlayWin || overlayWin.isDestroyed()) return;
+    // Periodically reassert topmost Z-order (~1.5s) so apps like pinned WeChat never cover the butterfly!
+    topmostTick += 1;
+    if (topmostTick >= 90) {
+      topmostTick = 0;
+      if (!winHiddenByFS) {
+        try {
+          overlayWin.setAlwaysOnTop(true, 'screen-saver');
+          overlayWin.moveTop();
+        } catch {}
+      }
+    }
     const pt = screen.getCursorScreenPoint();
     const now = Date.now();
     if (Math.hypot(pt.x - lastWinMouseX, pt.y - lastWinMouseY) > 2.0) {

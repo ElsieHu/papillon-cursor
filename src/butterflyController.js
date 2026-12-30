@@ -614,8 +614,9 @@ export class ButterflyController {
     this.recentSpeed = lerp(this.recentSpeed, speed, 1 - Math.exp(-5 * clampedDt));
 
     const wasMoving = this.isMoving;
-    // Suppress false 'isMoving' triggers during autonomous bubble-touch flight AND spring return so butterfly NEVER whips its head!
-    if ((this.bubbleTouchLockTimer || 0) > 0) {
+    // Suppress false 'isMoving' triggers during autonomous perch-landing OR bubble-touch flight!
+    // (Real user mouse movement immediately resets stillTime = 0 in setTarget(), which sets isResting = false.)
+    if (isResting || (this.bubbleTouchLockTimer || 0) > 0) {
       this.isMoving = false;
     } else if (!this.isMoving && speed > 62) {
       this.isMoving = true;
@@ -980,13 +981,15 @@ export class ButterflyController {
     if (alpha < 0.02) return;
     const style = this.artStyle || 'natural';
     const tint = isDark ? (species.swatch || species.accent) : species.accent;
-    const ds = Math.max(0.75, Math.min(2.4, this.dotScale || 1.0));
+    // Scale resting props strictly with butterfly size (NEVER with dotScale!)
+    const bScale = Math.max(0.72, Math.min(1.85, this.scale || 1.0));
+    const spWingScale = Math.max(0.85, (species && species.wingScale) || 1.0);
     const breathe = 0.5 + 0.5 * Math.sin(now * 2.2);
     const pulse = Math.sin(this.toyInteractPulse * Math.PI);
 
     ctx.save();
     ctx.translate(tx, ty);
-    ctx.scale(ds, ds);
+    ctx.scale(bScale, bScale);
     ctx.globalAlpha = alpha;
 
     if (style === 'hologram') {
@@ -1019,7 +1022,7 @@ export class ButterflyController {
       ctx.restore();
 
       // Sci-fi upward holographic energy projection cone cradling the hovering butterfly above!
-      const coneH = 26 * Math.max(0.85, this.scale);
+      const coneH = 26 * spWingScale;
       const coneGrad = ctx.createLinearGradient(0, 0, 0, -coneH);
       coneGrad.addColorStop(0, `rgba(96, 238, 255, ${0.26 + pulse * 0.24})`);
       coneGrad.addColorStop(1, 'rgba(96, 238, 255, 0)');
@@ -1056,9 +1059,8 @@ export class ButterflyController {
       ctx.restore();
     } else if (style === 'sumie') {
       // Quiet water-surface ink point directly beneath the butterfly's feet (静水墨点 — 涟漪波源)
-      const spScale = Math.max(0.85, (this.scale * ((species && species.wingScale) || 1.0)) / Math.max(0.75, ds));
       const rgb = isDark ? '196, 214, 234' : '28, 34, 42';
-      const wy = 11 * spScale;
+      const wy = 11 * spWingScale;
       const wx = 4;
       const bleedR = 6.2 + breathe * 0.9;
       const g = ctx.createRadialGradient(wx, wy, 0.4, wx, wy, bleedR);
@@ -1120,9 +1122,8 @@ export class ButterflyController {
       // Day / Night Gongbi Perch following system Light/Dark Mode!
       // Dark Mode (Night): Crisp pure-gold crescent moon seat
       // Light Mode (Day): Fine-line Gongbi slender branch & mineral-green leaves (工笔细枝嫩叶)
-      const spScale = Math.max(0.85, (this.scale * ((species && species.wingScale) || 1.0)) / Math.max(0.75, ds));
       ctx.save();
-      ctx.scale(spScale, spScale);
+      ctx.scale(spWingScale, spWingScale);
 
       if (isDark) {
         ctx.translate(12, -14);
@@ -1302,9 +1303,8 @@ export class ButterflyController {
     } else if (style === 'oil') {
       // Version 2: Minimalist Painterly Wooden Oil Palette with true even-odd transparent thumb-hole
       // & 5 buttery impasto paint blobs (including the active butterfly's own pigment!)
-      const spScale = Math.max(0.85, (this.scale * ((species && species.wingScale) || 1.0)) / Math.max(0.75, ds));
       ctx.save();
-      ctx.scale(spScale * 1.14, spScale * 1.14);
+      ctx.scale(spWingScale * 1.14, spWingScale * 1.14);
       const bob = Math.sin(now * 1.45) * 0.65;
       ctx.translate(-3, 9 + bob);
 
